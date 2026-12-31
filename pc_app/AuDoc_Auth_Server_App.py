@@ -1,0 +1,145 @@
+"""
+오독인증서버 (AuDoc Auth Server) - Windows PC 전용 하이브리드 실행기 (pywebview)
+- 오독포탈(AuDoc_Drive_Portal.py)과 동일한 자동 업데이트(GitHub Releases CDN 우선 + GAS 청크 폴백 + CP949 CRLF 자가 교체) 지원
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.request
+from pathlib import Path
+
+import webview
+
+APP_VERSION = "4.2.0"
+APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
+GAS_EXEC_URL = os.environ.get(
+    "AUDOC_AUTH_GAS_URL",
+    "https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec",
+)
+
+
+def _post_gas(payload: dict, timeout: int = 25) -> dict:
+    req = urllib.request.Request(
+        GAS_EXEC_URL,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+class AuthAppNativeApi:
+    """pywebview JS API (주의: self._window 언더스코어 접두사 유지로 직렬화 순환 참조 방지)."""
+
+    def __init__(self) -> None:
+        self._window = None
+        self._last_update_info: dict | None = None
+
+    def set_window(self, window) -> None:
+        self._window = window
+
+    def get_app_version(self) -> dict:
+        return {"ok": True, "version": APP_VERSION}
+
+    def check_pc_update(self) -> dict:
+        try:
+            res = _post_gas({"action": "checkPcAppUpdate", "currentVersion": APP_VERSION}, timeout=15)
+            self._last_update_info = res
+            return res
+        except Exception as exc:
+            return {"ok": False, "currentVersion": APP_VERSION, "latestVersion": APP_VERSION, "hasUpdate": False, "error": str(exc)}
+
+    def run_pc_update(self) -> dict:
+        info = self._last_update_info or self.check_pc_update()
+        if not info.get("ok"):
+            return {"ok": False, "error": info.get("error") or "업데이트 정보를 불러오지 못했습니다."}
+        if not getattr(sys, "frozen", False):
+            return {"ok": False, "error": "개발(Python 스크립트) 모드에서는 자동 exe 교체를 생략합니다."}
+
+        exe_bytes = bytearray()
+        direct_url = str(info.get("directDownloadUrl") or "").strip()
+
+        # 1) GitHub Releases CDN 직접 다운로드 우선
+        if direct_url.startswith("http"):
+            try:
+                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.2"})
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = resp.read()
+                if len(data) > 1024 and data[:2] == b"MZ":
+                    exe_bytes.extend(data)
+            except Exception:
+                exe_bytes.clear()
+
+        # 2) 폴백: GAS downloadPatchChunk 청크 다운로드 (13.AuDoc_Auth_Server)
+        if not exe_bytes:
+            file_id = str(info.get("fileId") or "").strip()
+            offset = 0
+            while True:
+                chunk_res = _post_gas(
+                    {"action": "downloadPatchChunk", "fileId": file_id, "offset": offset, "chunkSize": 1572864},
+                    timeout=30,
+                )
+                if not chunk_res.get("ok"):
+                    return {"ok": False, "error": chunk_res.get("error") or "패치 청크 다운로드 실패"}
+                b64 = chunk_res.get("dataBase64") or ""
+                if b64:
+                    exe_bytes.extend(base64.b64decode(b64))
+                if chunk_res.get("eof") or not b64:
+                    break
+                offset = int(chunk_res.get("nextOffset") or len(exe_bytes))
+
+        if len(exe_bytes) < 1024 or exe_bytes[:2] != b"MZ":
+            return {"ok": False, "error": "다운로드된 패치 파일이 유효한 Windows 실행 파일이 아닙니다."}
+
+        current_exe = Path(sys.executable).resolve()
+        new_exe = current_exe.with_name(current_exe.stem + "_new.exe")
+        new_exe.write_bytes(bytes(exe_bytes))
+
+        # CP949 + CRLF 자가 교체 배치 스크립트 (한국어 Windows 경로 깨짐 방지)
+        bat_path = Path(tempfile.gettempdir()) / "audoc_auth_self_update.bat"
+        bat_lines = [
+            "@echo off",
+            "timeout /t 2 /nobreak >nul",
+            f'move /Y "{new_exe}" "{current_exe}" >nul',
+            f'start "" "{current_exe}"',
+            'del "%~f0"',
+        ]
+        bat_path.write_bytes(("\r\n".join(bat_lines) + "\r\n").encode("cp949", errors="replace"))
+
+        def _exit_and_swap() -> None:
+            import time
+            time.sleep(0.8)
+            subprocess.Popen(
+                ["cmd", "/c", str(bat_path)],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            os._exit(0)
+
+        threading.Thread(target=_exit_and_swap, daemon=True).start()
+        return {"ok": True, "version": info.get("latestVersion") or APP_VERSION}
+
+
+def main() -> None:
+    api = AuthAppNativeApi()
+    win = webview.create_window(
+        APP_TITLE,
+        GAS_EXEC_URL,
+        width=1280,
+        height=840,
+        min_size=(420, 640),
+        js_api=api,
+    )
+    api.set_window(win)
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()

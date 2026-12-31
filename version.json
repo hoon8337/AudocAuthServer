@@ -1,0 +1,7 @@
+{
+  "version": "4.2.0",
+  "latest_version": "4.2.0",
+  "build_date": "2027-01-01",
+  "updated_at": "2027-01-01 00:50:00",
+  "release_notes": "오독포탈 동일 방식 자동 업데이트(GitHub Pages PWA + GitHub Actions Windows .exe 자동 빌드/자가 패치) 및 주기업 구글 캘린더 자동 편집권한 부여·회수"
+}

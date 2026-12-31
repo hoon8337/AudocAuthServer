@@ -1,0 +1,11 @@
+{
+  "name": "오독인증서버 (AuDoc Auth Server)",
+  "short_name": "오독인증서버",
+  "description": "오독 · 오독포탈 · 오독캠프로 · 로터스봇 통합 인증 및 구글 캘린더 자동권한 관리 콘솔",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": []
+}

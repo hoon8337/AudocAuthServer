@@ -1,0 +1,1403 @@
+/**
+ * 오독인증서버 (AuDoc Auth Server) - Google Apps Script 클라우드 브릿지 v4
+ *
+ * 기능:
+ * 1. 구글 드라이브 마스터 password.csv 자동 불러오기 · 백업 · 즉시 저장
+ * 2. 주기업·이메일 등록/수정/정지/삭제 시 구글 캘린더 편집(writer) 권한 자동 부여 및 회수
+ *    ※ GAS 편집기 좌측 [서비스(+)]에서 "Google Calendar API" (식별자: Calendar, v3) 추가 필요
+ * 3. 계정별 · 주기업별 상세 활동 관리 (사진 업로드 / 파일 다운로드 / 서류 생성 / 로그인)
+ * 4. 드라이브 사진공유폴더(5.1.PHOTO) · 주기업 공유폴더(1_1.AuDoc 구매업체) 최근 업로드 현황 스캔
+ * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
+ */
+
+const APP_VERSION = "4.2.0";
+const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
+const APP_BUILD_DATE = "2027-01-01";
+const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (관리자 전용)
+const VERSION_MANIFEST_FILENAME = "version_manifest.json";
+const MASTER_CSV_FILE_ID = "1rMh7CtJo5b3G4WHc51sI9eW4Zl-o-x7L";
+const PHOTO_ROOT_FOLDER_ID = "1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq";
+const BUYER_ROOT_FOLDER_ID = "1Ihh9SvkviB85xsq1bWbHDpxkY34m73qA";
+const ACTIVITY_DB_FILENAME = "audoc_auth_activity_db.json";
+const AUTH_META_FILENAME = "audoc_auth_meta.json";
+const ACTIVITY_RETENTION_DAYS = 90; // 최근 3개월(90일)만 자동 보관
+const BOT_API_KEY = "LOTUSBOT_SECRET_CHANGE_ME"; // 로터스봇·캠프로 연동용 API 키
+const ADMIN_CONSOLE_PASSWORD = ""; // 웹앱을 "모든 사용자"로 배포할 때 관리자 비밀번호 설정 (예: "123456")
+const ADMIN_EMAILS = [
+  // 추가 관리자를 허용하려면 구글 이메일을 입력하세요. 비워두면 배포자 본인만 허용됩니다.
+];
+
+function doGet(e) {
+  const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+  if (action === "export_csv") {
+    assertAdmin_();
+    return ContentService.createTextOutput(readMasterCsvText_()).setMimeType(ContentService.MimeType.CSV);
+  }
+  if (action === "check_update") {
+    const cv = (e && e.parameter && e.parameter.client_version) ? String(e.parameter.client_version) : "";
+    return jsonOut_(gasCheckAppUpdate(cv));
+  }
+  if (action === "checkPcAppUpdate") {
+    const cv = (e && e.parameter && e.parameter.currentVersion) ? String(e.parameter.currentVersion) : "";
+    return jsonOut_(handleCheckPcAppUpdate_(cv));
+  }
+  return HtmlService.createHtmlOutputFromFile("AdminUI")
+    .setTitle("오독인증서버 (AuDoc Auth Server)")
+    .addMetaTag("viewport", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function gasGetAuthConfig() {
+  return {
+    ok: true,
+    app_version: APP_VERSION,
+    build_date: APP_BUILD_DATE,
+    require_password: Boolean(ADMIN_CONSOLE_PASSWORD && String(ADMIN_CONSOLE_PASSWORD).trim()),
+    calendar_api_ready: isCalendarApiReady_(),
+  };
+}
+
+function gasVerifyAdminPassword(inputPw) {
+  const expected = String(ADMIN_CONSOLE_PASSWORD || "").trim();
+  if (!expected) return { ok: true };
+  if (String(inputPw || "").trim() === expected) return { ok: true };
+  return { ok: false, error: "관리자 비밀번호가 일치하지 않습니다." };
+}
+
+function gasLoadMasterCsv() {
+  try {
+    assertAdmin_();
+    const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
+    const csvText = readMasterCsvText_();
+    const meta = readAuthMeta_();
+    return {
+      ok: true,
+      csv_text: csvText,
+      meta: meta,
+      calendar_api_ready: isCalendarApiReady_(),
+      file_name: file.getName(),
+      updated_at: Utilities.formatDate(file.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasSaveMasterCsv(csvText, metaObj) {
+  try {
+    assertAdmin_();
+    const clean = String(csvText || "");
+    if (!clean.trim() || clean.indexOf("\uFFFD") >= 0) {
+      throw new Error("CSV 데이터 손상 또는 빈 파일이 감지되어 저장을 중단했습니다.");
+    }
+    const prevCsvText = readMasterCsvText_();
+    const prevMeta = readAuthMeta_();
+    const mergedMeta = mergeAuthMeta_(prevMeta, metaObj);
+
+    backupMasterCsv_();
+    saveMasterCsvText_(clean);
+    if (metaObj && typeof metaObj === "object") {
+      writeAuthMeta_(mergedMeta);
+    }
+
+    let calendarSync = { enabled: false, api_ready: isCalendarApiReady_(), granted: [], revoked: [], skipped: [], errors: [] };
+    if (mergedMeta.calendarSyncEnabled !== false) {
+      calendarSync = syncCalendarPermissionsFromCsvDiff_(prevCsvText, clean, mergedMeta);
+    }
+
+    return {
+      ok: true,
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      calendar_sync: calendarSync,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasSaveAuthMeta(metaObj) {
+  try {
+    assertAdmin_();
+    if (metaObj && typeof metaObj === "object") {
+      const merged = mergeAuthMeta_(readAuthMeta_(), metaObj);
+      writeAuthMeta_(merged);
+    }
+    return {
+      ok: true,
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * 관리자 소유 구글 캘린더 목록 조회 (주기업 캘린더 연결 UI용)
+ */
+function gasListGoogleCalendars() {
+  try {
+    assertAdmin_();
+    const apiReady = isCalendarApiReady_();
+    const items = listOwnedCalendars_();
+    return {
+      ok: true,
+      api_ready: apiReady,
+      calendars: items,
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, api_ready: isCalendarApiReady_(), calendars: [], error: String(err) };
+  }
+}
+
+/**
+ * 현재 password.csv 기준 전체(또는 특정 주기업) 캘린더 편집 권한 일괄 동기화
+ */
+function gasSyncAllCalendarPermissions(targetCompanyName, metaObj) {
+  try {
+    assertAdmin_();
+    if (!isCalendarApiReady_()) {
+      return {
+        ok: false,
+        api_ready: false,
+        error: "Google Calendar API 고급 서비스가 활성화되지 않았습니다. GAS 편집기 좌측 [서비스(+)]에서 'Google Calendar API'를 추가해 주세요.",
+      };
+    }
+    const mergedMeta = mergeAuthMeta_(readAuthMeta_(), metaObj);
+    if (metaObj && typeof metaObj === "object") {
+      writeAuthMeta_(mergedMeta);
+    }
+    const csvText = readMasterCsvText_();
+    const entries = extractEmailUsersFromCsv_(csvText);
+    const filterKey = targetCompanyName ? normalizeCompanyKey_(targetCompanyName) : "";
+    const result = {
+      ok: true,
+      api_ready: true,
+      granted: [],
+      revoked: [],
+      already_ok: [],
+      skipped: [],
+      errors: [],
+    };
+    const ownedCals = listOwnedCalendars_();
+
+    for (let i = 0; i < entries.length; i++) {
+      const item = entries[i];
+      if (filterKey && normalizeCompanyKey_(item.main_company) !== filterKey) continue;
+      if (!item.main_company) {
+        result.skipped.push({ email: item.email, reason: "주기업 미지정" });
+        continue;
+      }
+      const cal = resolveCompanyCalendar_(item.main_company, mergedMeta, ownedCals);
+      if (!cal) {
+        result.skipped.push({ email: item.email, company: item.main_company, reason: "일치하는 주기업 캘린더 없음" });
+        continue;
+      }
+      if (item.suspended) {
+        const rv = revokeCalendarWriter_(cal.id, item.email);
+        if (rv.ok) {
+          if (rv.changed) result.revoked.push({ email: item.email, company: item.main_company, calendar: cal.summary });
+          else result.already_ok.push({ email: item.email, company: item.main_company, status: "권한 없음(정상)" });
+        } else {
+          result.errors.push({ email: item.email, company: item.main_company, error: rv.error });
+        }
+      } else {
+        const gr = grantCalendarWriter_(cal.id, item.email);
+        if (gr.ok) {
+          if (gr.changed) result.granted.push({ email: item.email, company: item.main_company, calendar: cal.summary });
+          else result.already_ok.push({ email: item.email, company: item.main_company, status: "이미 부여됨" });
+        } else {
+          result.errors.push({ email: item.email, company: item.main_company, error: gr.error });
+        }
+      }
+    }
+    return result;
+  } catch (err) {
+    return { ok: false, api_ready: isCalendarApiReady_(), error: String(err) };
+  }
+}
+
+/**
+ * 구글 드라이브 '1_1.AuDoc 구매업체' 폴더에서 번호가 붙은 실제 주기업(1.xxx ~ N.xxx, 바로가기 포함)만
+ * 추출하고 각 주기업의 하위기업 폴더 목록을 실시간으로 읽어옵니다.
+ * - 'A.선임서류', 'B.계약서...' 등 숫자로 시작하지 않는 폴더는 자동 제외
+ * - '1.로터스커넥션' 같은 구글 드라이브 바로가기(shortcut)도 대상 폴더로 자동 추적
+ */
+function gasLoadCompaniesFromDrive() {
+  try {
+    assertAdmin_();
+    const root = DriveApp.getFolderById(BUYER_ROOT_FOLDER_ID);
+    const companies = [];
+    const seenIds = {};
+
+    const readSubFolders_ = function (targetFolder) {
+      const subs = [];
+      const seenSub = {};
+      // 1) 일반 하위 폴더
+      const subIt = targetFolder.getFolders();
+      while (subIt.hasNext()) {
+        const sf = subIt.next();
+        const sn = String(sf.getName() || "").trim();
+        if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
+        if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
+      }
+      // 2) 하위 바로가기 폴더도 포함
+      const subFileIt = targetFolder.getFiles();
+      while (subFileIt.hasNext()) {
+        const f = subFileIt.next();
+        if (f.getMimeType() === "application/vnd.google-apps.shortcut") {
+          const sn = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
+          if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
+          if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
+        }
+      }
+      subs.sort(function (a, b) { return a.localeCompare(b, "ko", { numeric: true }); });
+      return subs;
+    };
+
+    const addMainCompany_ = function (rawName, targetFolder, isShortcut) {
+      const normalizedRaw = String(rawName || "").trim().replace(/\.lnk$/i, "").trim();
+      const match = normalizedRaw.match(/^(\d+)\.\s*(.+)$/);
+      if (!match) return; // 숫자와 점(1. 2. 3. 4. ...)으로 시작하는 주기업만 허용
+      const sortNum = parseInt(match[1], 10);
+      const cleanName = match[2].trim().replace(/\.lnk$/i, "").trim();
+      const folderId = targetFolder.getId();
+      if (seenIds[folderId]) return;
+      seenIds[folderId] = true;
+      companies.push({
+        id: "drv_" + folderId,
+        sortNum: sortNum,
+        folderName: normalizedRaw,
+        name: cleanName,
+        contact: "",
+        memo: isShortcut ? "구글 드라이브 바로가기 주기업" : "구글 드라이브 실시간 동기화",
+        subCompanies: readSubFolders_(targetFolder),
+      });
+    };
+
+    // 1) 일반 주기업 폴더 (예: 2.퍼스트아이앤씨, 3.넷원시스템, 4.한국관리)
+    const mainIt = root.getFolders();
+    while (mainIt.hasNext()) {
+      const mFolder = mainIt.next();
+      addMainCompany_(mFolder.getName(), mFolder, false);
+    }
+
+    // 2) 바로가기 주기업 폴더 (예: 1.로터스커넥션)
+    const fileIt = root.getFiles();
+    while (fileIt.hasNext()) {
+      const f = fileIt.next();
+      if (f.getMimeType() === "application/vnd.google-apps.shortcut") {
+        const rawName = String(f.getName() || "").trim();
+        if (!/^\d+\./.test(rawName)) continue;
+        try {
+          const targetId = f.getTargetId();
+          if (targetId) {
+            const targetFolder = DriveApp.getFolderById(targetId);
+            addMainCompany_(rawName, targetFolder, true);
+          }
+        } catch (scErr) {
+          // 바로가기 대상 폴더 접근 권한이 없더라도 주기업 항목은 표시
+          const normalizedRaw = rawName.replace(/\.lnk$/i, "").trim();
+          const m = normalizedRaw.match(/^(\d+)\.\s*(.+)$/);
+          if (m) {
+            companies.push({
+              id: "drv_sc_" + f.getId(),
+              sortNum: parseInt(m[1], 10),
+              folderName: normalizedRaw,
+              name: m[2].trim().replace(/\.lnk$/i, "").trim(),
+              contact: "",
+              memo: "바로가기 주기업 (대상 폴더 접근 확인 필요)",
+              subCompanies: [],
+            });
+          }
+        }
+      }
+    }
+
+    companies.sort(function (a, b) {
+      if (a.sortNum !== b.sortNum) return a.sortNum - b.sortNum;
+      return a.name.localeCompare(b.name, "ko", { numeric: true });
+    });
+
+    return {
+      ok: true,
+      companies: companies,
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasLoadActivityData() {
+  try {
+    assertAdmin_();
+    const data = readActivityDb_();
+    return { ok: true, data: data };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasSaveActivityData(payload) {
+  try {
+    assertAdmin_();
+    writeActivityDb_(payload || {});
+    return {
+      ok: true,
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * 드라이브 사진공유폴더 / 주기업 폴더에서 최근 30일 업로드 내역을 스캔해 활동 이력으로 반환
+ */
+function gasScanDriveActivity() {
+  try {
+    assertAdmin_();
+    const scanned = [];
+    const scanRoot = function (folderId, activityType, clientApp) {
+      try {
+        const root = DriveApp.getFolderById(folderId);
+        const subs = root.getFolders();
+        let folderLimit = 0;
+        while (subs.hasNext() && folderLimit < 25) {
+          const mcFolder = subs.next();
+          const mcName = mcFolder.getName();
+          const updated = Utilities.formatDate(mcFolder.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+          let fileCount = 0;
+          const files = mcFolder.getFiles();
+          while (files.hasNext() && fileCount < 200) {
+            files.next();
+            fileCount++;
+          }
+          const subFolders = mcFolder.getFolders();
+          let subCount = 0;
+          while (subFolders.hasNext() && subCount < 50) {
+            subFolders.next();
+            subCount++;
+          }
+          if (fileCount > 0 || subCount > 0) {
+            scanned.push({
+              id: "scan_" + activityType + "_" + mcFolder.getId(),
+              time: updated,
+              username: "drive_sync",
+              main_company: mcName,
+              activity_type: activityType,
+              client_app: clientApp,
+              target_name: mcName + " (하위폴더 " + subCount + " · 직하파일 " + fileCount + ")",
+              item_count: Math.max(fileCount, subCount, 1),
+              detail: "구글 드라이브 실시간 폴더 스캔",
+            });
+          }
+          folderLimit++;
+        }
+      } catch (innerErr) {
+        // 폴더 접근 불가 시 무시
+      }
+    };
+
+    scanRoot(PHOTO_ROOT_FOLDER_ID, "photo_upload", "campro");
+    scanRoot(BUYER_ROOT_FOLDER_ID, "doc_generate", "audoc_portal");
+
+    return { ok: true, items: scanned, count: scanned.length };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function verifyBotKey_(body) {
+  const key = String((body && body.api_key) || "").trim();
+  if (!BOT_API_KEY || BOT_API_KEY === "LOTUSBOT_SECRET_CHANGE_ME") return true;
+  if (key !== BOT_API_KEY) throw new Error("로터스봇 API 키가 일치하지 않습니다.");
+  return true;
+}
+
+function serializeCsvRows_(rows) {
+  return rows.map(function (r) {
+    return r.map(function (c) {
+      const str = String(c == null ? "" : c);
+      return /[",\r\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+    }).join(",");
+  }).join("\r\n");
+}
+
+function handleBotCommand_(body) {
+  verifyBotKey_(body);
+  const cmd = String(body.action || "").trim();
+  const prevCsvText = readMasterCsvText_();
+  const rows = Utilities.parseCsv(prevCsvText);
+  const meta = readAuthMeta_();
+
+  if (cmd === "bot_list_users") {
+    const out = [];
+    for (let i = 2; i < rows.length; i++) {
+      if (!rows[i] || !String(rows[i][0] || "").trim()) continue;
+      const uid = String(rows[i][0]).trim();
+      out.push({
+        username: uid,
+        account_type: uid.indexOf("@") >= 0 ? "portal_email" : "audoc_pc",
+        main_company: uid.indexOf("@") >= 0 ? String(rows[i][1] || "").trim() : "",
+        security_status: String(rows[i][13] || "").trim(),
+      });
+    }
+    return { ok: true, count: out.length, users: out };
+  }
+
+  if (cmd === "bot_register_user") {
+    const uid = String(body.username || "").trim();
+    if (!uid) throw new Error("등록할 username(ID 또는 이메일)을 입력하세요.");
+    const isEmail = uid.indexOf("@") >= 0;
+    const col1 = isEmail ? String(body.main_company || "").trim() : String(body.password || "").trim();
+    const limitDays = String(body.limit_days || "");
+    const memo = String(body.memo || "로터스봇 등록");
+
+    let updated = false;
+    for (let i = 2; i < rows.length; i++) {
+      if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid.toLowerCase()) {
+        while (rows[i].length < 14) rows[i].push("");
+        if (col1) rows[i][1] = col1;
+        if (!isEmail && limitDays) rows[i][2] = limitDays;
+        rows[i][13] = "";
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) {
+      rows.push([
+        uid, col1, isEmail ? "" : (limitDays || memo), "", "", "", "", "",
+        body.perm_admin ? "1" : "", body.perm_auto ? "1" : "", "1", "", "", ""
+      ]);
+    }
+    const nextCsvText = serializeCsvRows_(rows);
+    backupMasterCsv_();
+    saveMasterCsvText_(nextCsvText);
+    const calSync = (meta.calendarSyncEnabled !== false)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      : { enabled: false };
+    return { ok: true, status: updated ? "updated" : "created", username: uid, calendar_sync: calSync };
+  }
+
+  if (cmd === "bot_delete_user") {
+    const uid = String(body.username || "").trim().toLowerCase();
+    const nextRows = rows.filter(function (r, idx) {
+      return idx < 2 || !r || String(r[0] || "").trim().toLowerCase() !== uid;
+    });
+    if (nextRows.length === rows.length) return { ok: false, error: "not_found" };
+    const nextCsvText = serializeCsvRows_(nextRows);
+    backupMasterCsv_();
+    saveMasterCsvText_(nextCsvText);
+    const calSync = (meta.calendarSyncEnabled !== false)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      : { enabled: false };
+    return { ok: true, status: "deleted", username: uid, calendar_sync: calSync };
+  }
+
+  if (cmd === "bot_set_status") {
+    const uid = String(body.username || "").trim().toLowerCase();
+    const st = String(body.security_status || "").trim(); // "" = 정상, "정지" = 차단
+    let found = false;
+    for (let i = 2; i < rows.length; i++) {
+      if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid) {
+        while (rows[i].length < 14) rows[i].push("");
+        rows[i][13] = st;
+        found = true;
+        break;
+      }
+    }
+    if (!found) return { ok: false, error: "not_found" };
+    const nextCsvText = serializeCsvRows_(rows);
+    backupMasterCsv_();
+    saveMasterCsvText_(nextCsvText);
+    const calSync = (meta.calendarSyncEnabled !== false)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      : { enabled: false };
+    return { ok: true, status: st || "active", username: uid, calendar_sync: calSync };
+  }
+
+  return null;
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");
+
+    // 로터스봇(LotusBot) 원격 사용자 등록/삭제/정지/조회 명령 처리
+    if (String(body.action || "").indexOf("bot_") === 0) {
+      return jsonOut_(handleBotCommand_(body));
+    }
+
+    // GitHub Actions 릴리스 자동 동기화 웹훅 (오독포탈 동일 방식)
+    if (body.action === "syncPatchFromRelease") {
+      return jsonOut_(handleSyncPatchFromRelease_(body));
+    }
+
+    // Windows PC 실행기(.exe) 자동 패치 확인 및 청크 다운로드
+    if (body.action === "checkPcAppUpdate") {
+      return jsonOut_(handleCheckPcAppUpdate_(String(body.currentVersion || "")));
+    }
+    if (body.action === "downloadPatchChunk") {
+      return jsonOut_(handleDownloadPatchChunk_(body));
+    }
+
+    // 로컬 PC 서버(FastAPI) 등에서 버전 확인 / 청크 다운로드 요청 처리
+    if (body.action === "check_update") {
+      verifyBotKey_(body);
+      return jsonOut_(gasCheckAppUpdate(String(body.client_version || "")));
+    }
+    if (body.action === "download_update_zip_chunk") {
+      verifyBotKey_(body);
+      return jsonOut_(handleDownloadUpdateZipChunk_(body));
+    }
+
+    // 로컬 PC 서버(FastAPI) 등에서 단건 캘린더 권한 동기화 요청 처리
+    if (body.action === "sync_calendar_acl") {
+      verifyBotKey_(body);
+      return jsonOut_(handleSingleCalendarAclSync_(body));
+    }
+
+    // 외부 클라이언트(오독 PC / 포탈 / 캠프로)에서 활동 이력 기록
+    if (body.action === "record_activity") {
+      const db = readActivityDb_();
+      if (!Array.isArray(db.activities)) db.activities = [];
+      db.activities.unshift({
+        id: "act_" + new Date().getTime(),
+        time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+        username: String(body.username || "").trim(),
+        main_company: String(body.main_company || "").trim(),
+        activity_type: String(body.activity_type || "login").trim(),
+        client_app: String(body.client_app || "audoc_pc").trim(),
+        target_name: String(body.target_name || "").trim(),
+        item_count: Number(body.item_count || 1),
+        detail: String(body.detail || "").trim(),
+      });
+      if (db.activities.length > 1000) db.activities = db.activities.slice(0, 1000);
+      writeActivityDb_(db);
+      return jsonOut_({ ok: true });
+    }
+
+    assertAdmin_();
+    if (body.action === "save_csv" && typeof body.csv_text === "string") {
+      return jsonOut_(gasSaveMasterCsv(body.csv_text, body.meta || null));
+    }
+    if (body.action === "verify_client") {
+      const uid = String(body.username || "").trim().toLowerCase();
+      const rows = Utilities.parseCsv(readMasterCsvText_());
+      for (let i = 2; i < rows.length; i++) {
+        if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid) {
+          return jsonOut_({
+            ok: true,
+            username: rows[i][0],
+            main_company: uid.indexOf("@") >= 0 ? String(rows[i][1] || "").trim() : "",
+            security_status: String(rows[i][13] || "").trim(),
+          });
+        }
+      }
+      return jsonOut_({ ok: false, error: "not_found" });
+    }
+    return jsonOut_({ ok: false, error: "unknown_action" });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
+}
+
+// =========================================================================
+// 구글 캘린더 주기업 편집 권한(ACL) 자동 부여 · 회수 엔진
+// =========================================================================
+
+function isCalendarApiReady_() {
+  return typeof Calendar !== "undefined" && Calendar && typeof Calendar.Acl !== "undefined";
+}
+
+function isValidEmail_(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
+}
+
+function isSuspendedStatus_(statusStr) {
+  return /정지|차단|해킹|lock|suspend/i.test(String(statusStr || ""));
+}
+
+function normalizeCompanyNameClean_(name) {
+  return String(name || "")
+    .trim()
+    .replace(/^\d+\.\s*/, "")
+    .replace(/\.lnk$/i, "")
+    .trim();
+}
+
+function normalizeCompanyKey_(name) {
+  return normalizeCompanyNameClean_(name)
+    .replace(/\(주\)|주식회사|㈜/g, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+function listOwnedCalendars_() {
+  const out = [];
+  const seen = {};
+  if (isCalendarApiReady_() && Calendar.CalendarList) {
+    try {
+      let pageToken = null;
+      do {
+        const resp = Calendar.CalendarList.list({
+          minAccessRole: "owner",
+          maxResults: 250,
+          pageToken: pageToken || undefined,
+        });
+        const items = (resp && resp.items) ? resp.items : [];
+        for (let i = 0; i < items.length; i++) {
+          const c = items[i];
+          if (!c || !c.id || seen[c.id]) continue;
+          seen[c.id] = true;
+          out.push({
+            id: c.id,
+            summary: String(c.summary || c.id).trim(),
+            primary: Boolean(c.primary),
+            accessRole: String(c.accessRole || "owner"),
+          });
+        }
+        pageToken = resp && resp.nextPageToken ? resp.nextPageToken : null;
+      } while (pageToken);
+      return out;
+    } catch (e) {
+      // CalendarApp 폴백
+    }
+  }
+  try {
+    const cals = CalendarApp.getAllOwnedCalendars();
+    for (let i = 0; i < cals.length; i++) {
+      const c = cals[i];
+      const cid = c.getId();
+      if (!cid || seen[cid]) continue;
+      seen[cid] = true;
+      out.push({
+        id: cid,
+        summary: String(c.getName() || cid).trim(),
+        primary: Boolean(c.isMyPrimaryCalendar && c.isMyPrimaryCalendar()),
+        accessRole: "owner",
+      });
+    }
+  } catch (e2) {}
+  return out;
+}
+
+function resolveCompanyCalendar_(companyName, metaObj, ownedCalendarsCache) {
+  const cleanName = normalizeCompanyNameClean_(companyName);
+  const key = normalizeCompanyKey_(cleanName);
+  if (!key) return null;
+
+  const owned = Array.isArray(ownedCalendarsCache) ? ownedCalendarsCache : listOwnedCalendars_();
+  const mapObj = (metaObj && metaObj.companyCalendars && typeof metaObj.companyCalendars === "object")
+    ? metaObj.companyCalendars
+    : {};
+
+  // 1) 수동 지정된 캘린더 ID 우선 조회
+  const mappedId = mapObj[cleanName] || mapObj[key] || "";
+  if (mappedId) {
+    for (let i = 0; i < owned.length; i++) {
+      if (owned[i].id === mappedId) return owned[i];
+    }
+    return { id: mappedId, summary: cleanName, primary: false, accessRole: "owner" };
+  }
+
+  // 2) 캘린더 이름 정규화 일치 자동 매칭 (기본 개인 캘린더 제외)
+  for (let i = 0; i < owned.length; i++) {
+    if (owned[i].primary) continue;
+    if (normalizeCompanyKey_(owned[i].summary) === key) {
+      return owned[i];
+    }
+  }
+
+  // 3) 옵션이 켜진 경우 주기업 캘린더 자동 생성
+  if (metaObj && metaObj.calendarAutoCreate === true) {
+    try {
+      const created = CalendarApp.createCalendar(cleanName);
+      const newObj = {
+        id: created.getId(),
+        summary: cleanName,
+        primary: false,
+        accessRole: "owner",
+      };
+      if (Array.isArray(ownedCalendarsCache)) ownedCalendarsCache.push(newObj);
+      return newObj;
+    } catch (createErr) {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function getEffectiveOwnerEmail_() {
+  try {
+    return String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
+
+function grantCalendarWriter_(calendarId, email) {
+  const targetEmail = String(email || "").trim().toLowerCase();
+  if (!isValidEmail_(targetEmail)) return { ok: false, error: "유효하지 않은 이메일: " + email };
+  if (!isCalendarApiReady_()) return { ok: false, error: "Google Calendar API 고급 서비스 미활성화" };
+
+  const ownerEmail = getEffectiveOwnerEmail_();
+  if (ownerEmail && targetEmail === ownerEmail) {
+    return { ok: true, changed: false, reason: "소유자 계정" };
+  }
+
+  try {
+    // 기존 ACL 확인 (이미 owner 또는 writer이면 중복 호출 방지)
+    const aclList = Calendar.Acl.list(calendarId);
+    const items = (aclList && aclList.items) ? aclList.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const rule = items[i];
+      if (rule && rule.scope && rule.scope.type === "user" && String(rule.scope.value || "").trim().toLowerCase() === targetEmail) {
+        if (rule.role === "owner" || rule.role === "writer") {
+          return { ok: true, changed: false, role: rule.role };
+        }
+        // reader / freeBusyReader -> writer로 승격
+        Calendar.Acl.update(
+          { scope: { type: "user", value: targetEmail }, role: "writer" },
+          calendarId,
+          rule.id
+        );
+        return { ok: true, changed: true, role: "writer" };
+      }
+    }
+
+    Calendar.Acl.insert(
+      { scope: { type: "user", value: targetEmail }, role: "writer" },
+      calendarId,
+      { sendNotifications: true }
+    );
+    return { ok: true, changed: true, role: "writer" };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function revokeCalendarWriter_(calendarId, email) {
+  const targetEmail = String(email || "").trim().toLowerCase();
+  if (!isValidEmail_(targetEmail)) return { ok: false, error: "유효하지 않은 이메일: " + email };
+  if (!isCalendarApiReady_()) return { ok: false, error: "Google Calendar API 고급 서비스 미활성화" };
+
+  const ownerEmail = getEffectiveOwnerEmail_();
+  if (ownerEmail && targetEmail === ownerEmail) {
+    return { ok: true, changed: false, reason: "소유자 계정 보호" };
+  }
+
+  try {
+    const aclList = Calendar.Acl.list(calendarId);
+    const items = (aclList && aclList.items) ? aclList.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const rule = items[i];
+      if (rule && rule.scope && rule.scope.type === "user" && String(rule.scope.value || "").trim().toLowerCase() === targetEmail) {
+        if (rule.role === "owner") {
+          return { ok: true, changed: false, reason: "소유자 권한 보호" };
+        }
+        Calendar.Acl.remove(calendarId, rule.id);
+        return { ok: true, changed: true };
+      }
+    }
+    return { ok: true, changed: false, reason: "기존 권한 없음" };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function extractEmailUsersFromCsv_(csvText) {
+  const out = [];
+  if (!csvText || !String(csvText).trim()) return out;
+  let rows = [];
+  try {
+    rows = Utilities.parseCsv(String(csvText).replace(/^\uFEFF/, ""));
+  } catch (e) {
+    return out;
+  }
+  let startIdx = 2;
+  for (let h = 0; h < Math.min(rows.length, 30); h++) {
+    const c0 = String((rows[h] && rows[h][0]) || "").trim().toLowerCase();
+    const c1 = String((rows[h] && rows[h][1]) || "").trim().toLowerCase();
+    if (c0 === "id" && c1 === "password") {
+      startIdx = h + 1;
+      break;
+    }
+  }
+  for (let i = startIdx; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || !r[0]) continue;
+    const uid = String(r[0] || "").trim();
+    if (!isValidEmail_(uid)) continue;
+    out.push({
+      email: uid.toLowerCase(),
+      main_company: normalizeCompanyNameClean_(r[1] || ""),
+      suspended: isSuspendedStatus_(r[13] || ""),
+    });
+  }
+  return out;
+}
+
+function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, metaObj) {
+  const summary = {
+    enabled: true,
+    api_ready: isCalendarApiReady_(),
+    granted: [],
+    revoked: [],
+    skipped: [],
+    errors: [],
+  };
+  if (!summary.api_ready) {
+    summary.errors.push({ error: "Google Calendar API 고급 서비스가 비활성화되어 있습니다." });
+    return summary;
+  }
+
+  const prevList = extractEmailUsersFromCsv_(prevCsvText);
+  const nextList = extractEmailUsersFromCsv_(nextCsvText);
+  const prevMap = {};
+  const nextMap = {};
+  for (let i = 0; i < prevList.length; i++) prevMap[prevList[i].email] = prevList[i];
+  for (let i = 0; i < nextList.length; i++) nextMap[nextList[i].email] = nextList[i];
+
+  const allEmails = {};
+  Object.keys(prevMap).forEach(function (k) { allEmails[k] = true; });
+  Object.keys(nextMap).forEach(function (k) { allEmails[k] = true; });
+
+  const ownedCals = listOwnedCalendars_();
+
+  Object.keys(allEmails).forEach(function (email) {
+    const before = prevMap[email] || null;
+    const after = nextMap[email] || null;
+
+    const beforeActive = Boolean(before && !before.suspended && before.main_company);
+    const afterActive = Boolean(after && !after.suspended && after.main_company);
+    const beforeKey = before ? normalizeCompanyKey_(before.main_company) : "";
+    const afterKey = after ? normalizeCompanyKey_(after.main_company) : "";
+
+    // 변경 없는 경우 스킵
+    if (beforeActive === afterActive && beforeKey === afterKey) return;
+
+    // 1) 이전 주기업 권한 회수 (삭제, 정지, 또는 주기업 변경)
+    if (beforeActive && (!afterActive || beforeKey !== afterKey)) {
+      const oldCal = resolveCompanyCalendar_(before.main_company, metaObj, ownedCals);
+      if (oldCal) {
+        const rv = revokeCalendarWriter_(oldCal.id, email);
+        if (rv.ok && rv.changed) {
+          summary.revoked.push({ email: email, company: before.main_company, calendar: oldCal.summary });
+        } else if (!rv.ok) {
+          summary.errors.push({ email: email, company: before.main_company, action: "revoke", error: rv.error });
+        }
+      } else {
+        summary.skipped.push({ email: email, company: before.main_company, action: "revoke", reason: "캘린더 없음" });
+      }
+    }
+
+    // 2) 새 주기업 권한 부여 (신규 등록, 정지 해제, 또는 주기업 변경)
+    if (afterActive && (!beforeActive || beforeKey !== afterKey)) {
+      const newCal = resolveCompanyCalendar_(after.main_company, metaObj, ownedCals);
+      if (newCal) {
+        const gr = grantCalendarWriter_(newCal.id, email);
+        if (gr.ok && gr.changed) {
+          summary.granted.push({ email: email, company: after.main_company, calendar: newCal.summary });
+        } else if (!gr.ok) {
+          summary.errors.push({ email: email, company: after.main_company, action: "grant", error: gr.error });
+        }
+      } else {
+        summary.skipped.push({ email: email, company: after.main_company, action: "grant", reason: "일치하는 주기업 캘린더 없음" });
+      }
+    }
+  });
+
+  return summary;
+}
+
+function handleSingleCalendarAclSync_(body) {
+  if (!isCalendarApiReady_()) {
+    return { ok: false, api_ready: false, error: "Google Calendar API 고급 서비스 미활성화" };
+  }
+  const meta = readAuthMeta_();
+  const ownedCals = listOwnedCalendars_();
+  const email = String(body.email || "").trim().toLowerCase();
+  const prevEmail = String(body.prev_email || "").trim().toLowerCase();
+  const company = normalizeCompanyNameClean_(body.main_company || "");
+  const prevCompany = normalizeCompanyNameClean_(body.prev_main_company || "");
+  const suspended = Boolean(body.suspended) || isSuspendedStatus_(body.security_status || "");
+  const deleted = Boolean(body.deleted);
+  const res = { ok: true, granted: [], revoked: [], skipped: [], errors: [] };
+
+  // 이전 이메일 또는 이전 주기업 권한 회수
+  if (prevEmail && isValidEmail_(prevEmail) && prevCompany && (prevEmail !== email || normalizeCompanyKey_(prevCompany) !== normalizeCompanyKey_(company) || deleted || suspended)) {
+    const oldCal = resolveCompanyCalendar_(prevCompany, meta, ownedCals);
+    if (oldCal) {
+      const rv = revokeCalendarWriter_(oldCal.id, prevEmail);
+      if (rv.ok && rv.changed) res.revoked.push({ email: prevEmail, company: prevCompany, calendar: oldCal.summary });
+      else if (!rv.ok) res.errors.push({ email: prevEmail, company: prevCompany, error: rv.error });
+    }
+  }
+
+  if (!isValidEmail_(email) || !company) return res;
+
+  const cal = resolveCompanyCalendar_(company, meta, ownedCals);
+  if (!cal) {
+    res.skipped.push({ email: email, company: company, reason: "일치하는 주기업 캘린더 없음" });
+    return res;
+  }
+
+  if (deleted || suspended) {
+    const rv2 = revokeCalendarWriter_(cal.id, email);
+    if (rv2.ok && rv2.changed) res.revoked.push({ email: email, company: company, calendar: cal.summary });
+    else if (!rv2.ok) res.errors.push({ email: email, company: company, error: rv2.error });
+  } else {
+    const gr = grantCalendarWriter_(cal.id, email);
+    if (gr.ok && gr.changed) res.granted.push({ email: email, company: company, calendar: cal.summary });
+    else if (!gr.ok) res.errors.push({ email: email, company: company, error: gr.error });
+  }
+  return res;
+}
+
+// =========================================================================
+// 인앱 버전 표기 · 최신 버전 자동 확인 · 원클릭 업데이트 엔진
+// =========================================================================
+
+function compareSemver_(a, b) {
+  const pa = String(a || "0").replace(/^v/i, "").split(".").map(function (n) { return parseInt(n, 10) || 0; });
+  const pb = String(b || "0").replace(/^v/i, "").split(".").map(function (n) { return parseInt(n, 10) || 0; });
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+function readVersionManifest_() {
+  try {
+    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+    const it = folder.getFilesByName(VERSION_MANIFEST_FILENAME);
+    if (!it.hasNext()) return null;
+    return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+  } catch (e) {
+    return null;
+  }
+}
+
+function scanAuthServerReleaseFiles_() {
+  const out = { zip_file: null, apk_file: null };
+  try {
+    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+    const it = folder.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      const name = String(f.getName() || "").trim();
+      const fid = f.getId();
+      const updated = Utilities.formatDate(f.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+      const info = {
+        id: fid,
+        name: name,
+        size: f.getSize(),
+        updated_at: updated,
+        download_url: "https://drive.google.com/uc?export=download&id=" + fid,
+        view_url: "https://drive.google.com/file/d/" + fid + "/view?usp=drivesdk",
+      };
+      if (name === "AuDoc_Auth_Server.zip") {
+        if (!out.zip_file || updated > out.zip_file.updated_at) {
+          out.zip_file = info;
+        }
+      } else if (/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i.test(name)) {
+        const m = name.match(/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i);
+        info.version = m ? m[1] : "1.0";
+        if (!out.apk_file || compareSemver_(info.version, out.apk_file.version) > 0) {
+          out.apk_file = info;
+        }
+      }
+    }
+  } catch (e) {}
+  return out;
+}
+
+function gasCheckAppUpdate(clientVersion) {
+  try {
+    const cVer = String(clientVersion || "").trim() || APP_VERSION;
+    const manifest = readVersionManifest_() || {};
+    const files = scanAuthServerReleaseFiles_();
+    const manifestVer = String(manifest.latest_version || "").trim();
+    const latestVer = (manifestVer && compareSemver_(manifestVer, APP_VERSION) > 0) ? manifestVer : APP_VERSION;
+    return {
+      ok: true,
+      client_version: cVer,
+      server_version: APP_VERSION,
+      latest_version: latestVer,
+      build_date: String(manifest.build_date || APP_BUILD_DATE),
+      updated_at: String(manifest.updated_at || (files.zip_file ? files.zip_file.updated_at : APP_BUILD_DATE)),
+      has_ui_update: compareSemver_(APP_VERSION, cVer) > 0,
+      has_pkg_update: compareSemver_(latestVer, cVer) > 0,
+      release_notes: String(manifest.release_notes || "구글 캘린더 자동 편집권한 부여·회수 및 인앱 버전 표기·원클릭 업데이트 기능"),
+      zip_file: files.zip_file,
+      apk_file: files.apk_file,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function handleDownloadUpdateZipChunk_(body) {
+  const offset = Math.max(0, parseInt(body.offset || 0, 10) || 0);
+  const chunkSize = Math.max(65536, Math.min(2097152, parseInt(body.chunk_size || 1572864, 10) || 1572864));
+  const files = scanAuthServerReleaseFiles_();
+  if (!files.zip_file || !files.zip_file.id) {
+    return { ok: false, error: "13.AuDoc_Auth_Server 폴더에서 AuDoc_Auth_Server.zip을 찾을 수 없습니다." };
+  }
+  const file = DriveApp.getFileById(files.zip_file.id);
+  const bytes = file.getBlob().getBytes();
+  const totalSize = bytes.length;
+  if (offset >= totalSize) {
+    return { ok: true, eof: true, total_size: totalSize, offset: offset, data_b64: "" };
+  }
+  const end = Math.min(totalSize, offset + chunkSize);
+  const slice = bytes.slice(offset, end);
+  return {
+    ok: true,
+    eof: end >= totalSize,
+    total_size: totalSize,
+    offset: offset,
+    next_offset: end,
+    file_name: files.zip_file.name,
+    data_b64: Utilities.base64Encode(slice),
+  };
+}
+
+
+// =========================================================================
+// GitHub Actions 자동 빌드 릴리스 -> 13.AuDoc_Auth_Server 자동 동기화 & PC .exe 패치
+// =========================================================================
+
+function getPatchWebhookSecret_() {
+  try {
+    const prop = PropertiesService.getScriptProperties().getProperty("PATCH_WEBHOOK_SECRET");
+    if (prop && String(prop).trim()) return String(prop).trim();
+  } catch (e) {}
+  return BOT_API_KEY;
+}
+
+function readPatchManifest_() {
+  try {
+    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+    const it = folder.getFilesByName(PATCH_MANIFEST_FILENAME);
+    if (!it.hasNext()) return null;
+    return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeJsonToAuthFolder_(filename, obj) {
+  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+  const it = folder.getFilesByName(filename);
+  const text = JSON.stringify(obj, null, 2);
+  if (it.hasNext()) {
+    it.next().setContent(text);
+  } else {
+    folder.createFile(filename, text, MimeType.PLAIN_TEXT);
+  }
+}
+
+function handleSyncPatchFromRelease_(body) {
+  const expected = String(getPatchWebhookSecret_() || "").trim();
+  const provided = String((body && (body.secret || body.api_key)) || "").trim();
+  if (expected && expected !== "LOTUSBOT_SECRET_CHANGE_ME" && provided !== expected) {
+    throw new Error("PATCH_WEBHOOK_SECRET 인증 실패");
+  }
+  const version = String((body && body.version) || "").replace(/^v/i, "").trim();
+  const downloadUrl = String((body && body.downloadUrl) || "").trim();
+  const fileName = String((body && body.fileName) || ("AuDoc_Auth_Server_v" + version + ".exe")).trim();
+  const releaseNotes = String((body && body.releaseNotes) || "자동 빌드 최신 버전").trim();
+
+  if (!version || !downloadUrl || !/\.exe$/i.test(fileName)) {
+    return { ok: false, error: "version, downloadUrl, .exe fileName이 필요합니다." };
+  }
+
+  const resp = UrlFetchApp.fetch(downloadUrl, { followRedirects: true, muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) {
+    return { ok: false, error: "GitHub 릴리스 다운로드 실패 (HTTP " + resp.getResponseCode() + ")" };
+  }
+  const blob = resp.getBlob().setName(fileName);
+  const bytes = blob.getBytes();
+  // PE 실행 파일 매직 헤더('MZ') 검증
+  if (!bytes || bytes.length < 1024 || bytes[0] !== 77 || bytes[1] !== 90) {
+    return { ok: false, error: "다운로드된 파일이 유효한 Windows 실행파일(MZ)이 아닙니다." };
+  }
+
+  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+  const existing = folder.getFilesByName(fileName);
+  let savedFile = null;
+  if (existing.hasNext()) {
+    savedFile = existing.next();
+    savedFile.setTrashed(true);
+  }
+  savedFile = folder.createFile(blob);
+
+  const nowText = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  const patchManifest = {
+    version: version,
+    fileName: fileName,
+    fileId: savedFile.getId(),
+    fileSize: bytes.length,
+    directDownloadUrl: downloadUrl,
+    releaseNotes: releaseNotes,
+    updatedAt: nowText,
+  };
+  writeJsonToAuthFolder_(PATCH_MANIFEST_FILENAME, patchManifest);
+
+  // version_manifest.json도 함께 최신 버전으로 자동 갱신
+  const vManifest = readVersionManifest_() || {};
+  vManifest.latest_version = version;
+  vManifest.release_notes = releaseNotes;
+  vManifest.updated_at = nowText;
+  vManifest.exe_file_id = savedFile.getId();
+  vManifest.exe_file_name = fileName;
+  vManifest.exe_download_url = downloadUrl;
+  writeJsonToAuthFolder_(VERSION_MANIFEST_FILENAME, vManifest);
+
+  return {
+    ok: true,
+    version: version,
+    fileId: savedFile.getId(),
+    fileName: fileName,
+    fileSize: bytes.length,
+    updatedAt: nowText,
+  };
+}
+
+function handleCheckPcAppUpdate_(currentVersion) {
+  const cur = String(currentVersion || "0.0.0").replace(/^v/i, "").trim();
+  const pm = readPatchManifest_();
+  if (!pm || !pm.version) {
+    return {
+      ok: true,
+      currentVersion: cur,
+      latestVersion: APP_VERSION,
+      hasUpdate: compareSemver_(APP_VERSION, cur) > 0,
+      directDownloadUrl: "",
+      fileId: "",
+      fileName: "",
+      releaseNotes: "최신 패치 매니페스트 대기 중",
+      updatedAt: APP_BUILD_DATE,
+    };
+  }
+  return {
+    ok: true,
+    currentVersion: cur,
+    latestVersion: String(pm.version),
+    hasUpdate: compareSemver_(pm.version, cur) > 0,
+    directDownloadUrl: String(pm.directDownloadUrl || ""),
+    fileId: String(pm.fileId || ""),
+    fileName: String(pm.fileName || ""),
+    fileSize: Number(pm.fileSize || 0),
+    releaseNotes: String(pm.releaseNotes || ""),
+    updatedAt: String(pm.updatedAt || ""),
+  };
+}
+
+function handleDownloadPatchChunk_(body) {
+  const reqFileId = String((body && body.fileId) || "").trim();
+  const offset = Math.max(0, parseInt((body && body.offset) || 0, 10) || 0);
+  const chunkSize = Math.max(65536, Math.min(2097152, parseInt((body && body.chunkSize) || 1572864, 10) || 1572864));
+
+  // 보안: 반드시 13.AuDoc_Auth_Server 직하 .exe 파일만 허용
+  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+  let targetFile = null;
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!/\.exe$/i.test(String(f.getName() || ""))) continue;
+    if (reqFileId && f.getId() === reqFileId) {
+      targetFile = f;
+      break;
+    }
+    if (!reqFileId) {
+      targetFile = f;
+    }
+  }
+  if (!targetFile) {
+    return { ok: false, error: "13.AuDoc_Auth_Server 폴더에서 .exe 패치 파일을 찾을 수 없습니다." };
+  }
+  const bytes = targetFile.getBlob().getBytes();
+  const totalSize = bytes.length;
+  if (offset >= totalSize) {
+    return { ok: true, eof: true, totalSize: totalSize, offset: offset, dataBase64: "" };
+  }
+  const end = Math.min(totalSize, offset + chunkSize);
+  const slice = bytes.slice(offset, end);
+  return {
+    ok: true,
+    eof: end >= totalSize,
+    totalSize: totalSize,
+    offset: offset,
+    nextOffset: end,
+    fileName: targetFile.getName(),
+    dataBase64: Utilities.base64Encode(slice),
+  };
+}
+
+// =========================================================================
+// 내부 유틸리티 · 메타데이터 · CSV 백업/저장
+// =========================================================================
+
+function assertAdmin_() {
+  const email = Session.getActiveUser().getEmail();
+  if (ADMIN_EMAILS.length > 0 && email && ADMIN_EMAILS.indexOf(email) === -1) {
+    throw new Error("관리자 권한이 없습니다: " + email);
+  }
+}
+
+function getMasterParentFolder_() {
+  const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
+  const parents = file.getParents();
+  return parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+}
+
+function pruneActivitiesByDays_(list, retentionDays) {
+  if (!Array.isArray(list)) return [];
+  const days = Math.max(7, Math.min(365, Number(retentionDays || ACTIVITY_RETENTION_DAYS) || 90));
+  const cutoff = new Date(new Date().getTime() - days * 86400000);
+  const cutStr = Utilities.formatDate(cutoff, "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  return list
+    .filter(function (a) { return a && (!a.time || String(a.time) >= cutStr); })
+    .sort(function (a, b) { return String(b.time || "").localeCompare(String(a.time || "")); })
+    .slice(0, 5000);
+}
+
+function readActivityDb_() {
+  const parent = getMasterParentFolder_();
+  const it = parent.getFilesByName(ACTIVITY_DB_FILENAME);
+  if (!it.hasNext()) return { activities: [], downloadLinks: null };
+  try {
+    const parsed = JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+    if (parsed && Array.isArray(parsed.activities)) parsed.activities = pruneActivitiesByDays_(parsed.activities, parsed.retentionDays || ACTIVITY_RETENTION_DAYS);
+    return parsed;
+  } catch (e) {
+    return { activities: [], downloadLinks: null };
+  }
+}
+
+function readAuthMeta_() {
+  const parent = getMasterParentFolder_();
+  const it = parent.getFilesByName(AUTH_META_FILENAME);
+  const fallback = {
+    groups: null,
+    userMeta: {},
+    companyCalendars: {},
+    calendarSyncEnabled: true,
+    calendarAutoCreate: false,
+  };
+  if (!it.hasNext()) return fallback;
+  try {
+    const parsed = JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+    if (parsed && typeof parsed === "object") {
+      return {
+        groups: Array.isArray(parsed.groups) ? parsed.groups : null,
+        userMeta: (parsed.userMeta && typeof parsed.userMeta === "object") ? parsed.userMeta : {},
+        companyCalendars: (parsed.companyCalendars && typeof parsed.companyCalendars === "object") ? parsed.companyCalendars : {},
+        calendarSyncEnabled: parsed.calendarSyncEnabled !== false,
+        calendarAutoCreate: Boolean(parsed.calendarAutoCreate),
+      };
+    }
+    return fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function mergeAuthMeta_(prevMeta, nextObj) {
+  const base = prevMeta || {
+    groups: null,
+    userMeta: {},
+    companyCalendars: {},
+    calendarSyncEnabled: true,
+    calendarAutoCreate: false,
+  };
+  if (!nextObj || typeof nextObj !== "object") return base;
+  return {
+    groups: Array.isArray(nextObj.groups) ? nextObj.groups : base.groups,
+    userMeta: (nextObj.userMeta && typeof nextObj.userMeta === "object") ? nextObj.userMeta : base.userMeta,
+    companyCalendars: (nextObj.companyCalendars && typeof nextObj.companyCalendars === "object")
+      ? nextObj.companyCalendars
+      : (base.companyCalendars || {}),
+    calendarSyncEnabled: (typeof nextObj.calendarSyncEnabled === "boolean")
+      ? nextObj.calendarSyncEnabled
+      : (base.calendarSyncEnabled !== false),
+    calendarAutoCreate: (typeof nextObj.calendarAutoCreate === "boolean")
+      ? nextObj.calendarAutoCreate
+      : Boolean(base.calendarAutoCreate),
+  };
+}
+
+function writeAuthMeta_(obj) {
+  const parent = getMasterParentFolder_();
+  const it = parent.getFilesByName(AUTH_META_FILENAME);
+  const safeObj = {
+    updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    groups: Array.isArray(obj && obj.groups) ? obj.groups : null,
+    userMeta: (obj && obj.userMeta && typeof obj.userMeta === "object") ? obj.userMeta : {},
+    companyCalendars: (obj && obj.companyCalendars && typeof obj.companyCalendars === "object") ? obj.companyCalendars : {},
+    calendarSyncEnabled: (obj && typeof obj.calendarSyncEnabled === "boolean") ? obj.calendarSyncEnabled : true,
+    calendarAutoCreate: Boolean(obj && obj.calendarAutoCreate),
+  };
+  const text = JSON.stringify(safeObj, null, 2);
+  if (it.hasNext()) {
+    it.next().setContent(text);
+  } else {
+    parent.createFile(AUTH_META_FILENAME, text, MimeType.PLAIN_TEXT);
+  }
+}
+
+function writeActivityDb_(obj) {
+  const parent = getMasterParentFolder_();
+  const it = parent.getFilesByName(ACTIVITY_DB_FILENAME);
+  if (obj && Array.isArray(obj.activities)) obj.activities = pruneActivitiesByDays_(obj.activities, obj.retentionDays || ACTIVITY_RETENTION_DAYS);
+  const text = JSON.stringify(obj, null, 2);
+  if (it.hasNext()) {
+    it.next().setContent(text);
+  } else {
+    parent.createFile(ACTIVITY_DB_FILENAME, text, MimeType.PLAIN_TEXT);
+  }
+}
+
+function readMasterCsvText_() {
+  const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
+  const blob = file.getBlob();
+  let text = "";
+  try {
+    text = blob.getDataAsString("UTF-8");
+    if (text.indexOf("\uFFFD") >= 0) text = blob.getDataAsString("EUC-KR");
+  } catch (e) {
+    text = blob.getDataAsString("EUC-KR");
+  }
+  return text.replace(/^\uFEFF/, "");
+}
+
+function backupMasterCsv_() {
+  try {
+    const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
+    const parent = getMasterParentFolder_();
+    const it = parent.getFoldersByName("_auth_server_backup");
+    const bakFolder = it.hasNext() ? it.next() : parent.createFolder("_auth_server_backup");
+    const ts = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyyMMdd_HHmmss");
+    file.makeCopy("password_" + ts + ".csv", bakFolder);
+  } catch (e) {}
+}
+
+function saveMasterCsvText_(csvText) {
+  const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
+  file.setContent("\uFEFF" + csvText.replace(/^\uFEFF/, ""));
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
