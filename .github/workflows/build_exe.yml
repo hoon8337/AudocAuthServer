@@ -55,12 +55,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Sync Release .exe to Google Drive (13.AuDoc_Auth_Server) via GAS Webhook
-        if: ${{ secrets.GAS_AUTH_EXEC_URL != '' }}
         shell: pwsh
         env:
           GAS_URL: ${{ secrets.GAS_AUTH_EXEC_URL }}
           WEBHOOK_SECRET: ${{ secrets.PATCH_WEBHOOK_SECRET }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:GAS_URL)) {
+            Write-Host "GAS_AUTH_EXEC_URL secret is not set; skipping Drive sync."
+            exit 0
+          }
           $ver = "${{ steps.meta.outputs.version }}"
           $exeName = "${{ steps.meta.outputs.exe_name }}"
           $dlUrl = "https://github.com/${{ github.repository }}/releases/download/v$ver/$exeName"
