@@ -1,6 +1,6 @@
 {
-  "version": "4.2.0",
+  "version": "4.3.0",
   "appName": "AuDoc_Auth_Server",
-  "releaseNotes": "오독인증서버 Windows PC 전용 실행기 자동 패치 및 구글 캘린더 자동 편집권한 연동",
-  "updatedAt": "2027-01-01 00:50:00"
+  "releaseNotes": "주기업 구글 캘린더 계정별 권한(편집 writer / 보기전용 reader / 권한없음 none) 개별 컨트롤 및 즉시 동기화 지원",
+  "updatedAt": "2027-01-01 03:05:00"
 }

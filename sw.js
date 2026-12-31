@@ -1,4 +1,4 @@
-const CACHE_NAME = 'audoc-auth-server-v4.2.0';
+const CACHE_NAME = 'audoc-auth-server-v4.3.0';
 const CORE_ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {

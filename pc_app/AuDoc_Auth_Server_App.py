@@ -17,7 +17,7 @@ from pathlib import Path
 
 import webview
 
-APP_VERSION = "4.2.0"
+APP_VERSION = "4.3.0"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 GAS_EXEC_URL = os.environ.get(
     "AUDOC_AUTH_GAS_URL",

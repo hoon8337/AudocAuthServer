@@ -3,14 +3,14 @@
  *
  * 기능:
  * 1. 구글 드라이브 마스터 password.csv 자동 불러오기 · 백업 · 즉시 저장
- * 2. 주기업·이메일 등록/수정/정지/삭제 시 구글 캘린더 편집(writer) 권한 자동 부여 및 회수
+ * 2. 주기업·이메일 등록/수정/정지/삭제 시 구글 캘린더 계정별 권한(편집 writer / 보기전용 reader / 권한없음 none) 자동 부여·변경·회수
  *    ※ GAS 편집기 좌측 [서비스(+)]에서 "Google Calendar API" (식별자: Calendar, v3) 추가 필요
  * 3. 계정별 · 주기업별 상세 활동 관리 (사진 업로드 / 파일 다운로드 / 서류 생성 / 로그인)
  * 4. 드라이브 사진공유폴더(5.1.PHOTO) · 주기업 공유폴더(1_1.AuDoc 구매업체) 최근 업로드 현황 스캔
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.2.0";
+const APP_VERSION = "4.3.0";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (관리자 전용)
@@ -102,7 +102,7 @@ function gasSaveMasterCsv(csvText, metaObj) {
 
     let calendarSync = { enabled: false, api_ready: isCalendarApiReady_(), granted: [], revoked: [], skipped: [], errors: [] };
     if (mergedMeta.calendarSyncEnabled !== false) {
-      calendarSync = syncCalendarPermissionsFromCsvDiff_(prevCsvText, clean, mergedMeta);
+      calendarSync = syncCalendarPermissionsFromCsvDiff_(prevCsvText, clean, prevMeta, mergedMeta);
     }
 
     return {
@@ -193,19 +193,20 @@ function gasSyncAllCalendarPermissions(targetCompanyName, metaObj) {
         result.skipped.push({ email: item.email, company: item.main_company, reason: "일치하는 주기업 캘린더 없음" });
         continue;
       }
-      if (item.suspended) {
+      const desiredRole = item.suspended ? "none" : getUserCalendarRole_(item.email, mergedMeta);
+      if (desiredRole === "none") {
         const rv = revokeCalendarWriter_(cal.id, item.email);
         if (rv.ok) {
-          if (rv.changed) result.revoked.push({ email: item.email, company: item.main_company, calendar: cal.summary });
+          if (rv.changed) result.revoked.push({ email: item.email, company: item.main_company, calendar: cal.summary, role: "none" });
           else result.already_ok.push({ email: item.email, company: item.main_company, status: "권한 없음(정상)" });
         } else {
           result.errors.push({ email: item.email, company: item.main_company, error: rv.error });
         }
       } else {
-        const gr = grantCalendarWriter_(cal.id, item.email);
+        const gr = setCalendarUserRole_(cal.id, item.email, desiredRole);
         if (gr.ok) {
-          if (gr.changed) result.granted.push({ email: item.email, company: item.main_company, calendar: cal.summary });
-          else result.already_ok.push({ email: item.email, company: item.main_company, status: "이미 부여됨" });
+          if (gr.changed) result.granted.push({ email: item.email, company: item.main_company, calendar: cal.summary, role: desiredRole });
+          else result.already_ok.push({ email: item.email, company: item.main_company, status: desiredRole === "reader" ? "보기전용 유지" : "편집권한 유지" });
         } else {
           result.errors.push({ email: item.email, company: item.main_company, error: gr.error });
         }
@@ -476,7 +477,7 @@ function handleBotCommand_(body) {
     backupMasterCsv_();
     saveMasterCsvText_(nextCsvText);
     const calSync = (meta.calendarSyncEnabled !== false)
-      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
     return { ok: true, status: updated ? "updated" : "created", username: uid, calendar_sync: calSync };
   }
@@ -491,7 +492,7 @@ function handleBotCommand_(body) {
     backupMasterCsv_();
     saveMasterCsvText_(nextCsvText);
     const calSync = (meta.calendarSyncEnabled !== false)
-      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
     return { ok: true, status: "deleted", username: uid, calendar_sync: calSync };
   }
@@ -513,7 +514,7 @@ function handleBotCommand_(body) {
     backupMasterCsv_();
     saveMasterCsvText_(nextCsvText);
     const calSync = (meta.calendarSyncEnabled !== false)
-      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta)
+      ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
     return { ok: true, status: st || "active", username: uid, calendar_sync: calSync };
   }
@@ -739,45 +740,73 @@ function getEffectiveOwnerEmail_() {
   }
 }
 
-function grantCalendarWriter_(calendarId, email) {
+function normalizeCalendarRole_(role) {
+  const r = String(role || "").trim().toLowerCase();
+  if (r === "reader" || r === "read" || r === "view" || r === "보기" || r === "보기전용") return "reader";
+  if (r === "none" || r === "off" || r === "revoke" || r === "없음" || r === "권한없음" || r === "제외") return "none";
+  return "writer";
+}
+
+function getUserCalendarRole_(email, metaObj) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return "writer";
+  const roles = (metaObj && metaObj.userCalendarRoles && typeof metaObj.userCalendarRoles === "object")
+    ? metaObj.userCalendarRoles
+    : {};
+  if (Object.prototype.hasOwnProperty.call(roles, key)) {
+    return normalizeCalendarRole_(roles[key]);
+  }
+  return "writer";
+}
+
+function setCalendarUserRole_(calendarId, email, desiredRole) {
+  const role = normalizeCalendarRole_(desiredRole);
+  if (role === "none") {
+    return revokeCalendarWriter_(calendarId, email);
+  }
   const targetEmail = String(email || "").trim().toLowerCase();
   if (!isValidEmail_(targetEmail)) return { ok: false, error: "유효하지 않은 이메일: " + email };
   if (!isCalendarApiReady_()) return { ok: false, error: "Google Calendar API 고급 서비스 미활성화" };
 
   const ownerEmail = getEffectiveOwnerEmail_();
   if (ownerEmail && targetEmail === ownerEmail) {
-    return { ok: true, changed: false, reason: "소유자 계정" };
+    return { ok: true, changed: false, reason: "소유자 계정", role: "owner" };
   }
 
   try {
-    // 기존 ACL 확인 (이미 owner 또는 writer이면 중복 호출 방지)
     const aclList = Calendar.Acl.list(calendarId);
     const items = (aclList && aclList.items) ? aclList.items : [];
     for (let i = 0; i < items.length; i++) {
       const rule = items[i];
       if (rule && rule.scope && rule.scope.type === "user" && String(rule.scope.value || "").trim().toLowerCase() === targetEmail) {
-        if (rule.role === "owner" || rule.role === "writer") {
+        if (rule.role === "owner") {
+          return { ok: true, changed: false, role: "owner", reason: "소유자 권한 보호" };
+        }
+        if (rule.role === role) {
           return { ok: true, changed: false, role: rule.role };
         }
-        // reader / freeBusyReader -> writer로 승격
         Calendar.Acl.update(
-          { scope: { type: "user", value: targetEmail }, role: "writer" },
+          { scope: { type: "user", value: targetEmail }, role: role },
           calendarId,
           rule.id
         );
-        return { ok: true, changed: true, role: "writer" };
+        return { ok: true, changed: true, role: role };
       }
     }
 
     Calendar.Acl.insert(
-      { scope: { type: "user", value: targetEmail }, role: "writer" },
+      { scope: { type: "user", value: targetEmail }, role: role },
       calendarId,
       { sendNotifications: true }
     );
-    return { ok: true, changed: true, role: "writer" };
+    return { ok: true, changed: true, role: role };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+}
+
+function grantCalendarWriter_(calendarId, email) {
+  return setCalendarUserRole_(calendarId, email, "writer");
 }
 
 function revokeCalendarWriter_(calendarId, email) {
@@ -841,7 +870,9 @@ function extractEmailUsersFromCsv_(csvText) {
   return out;
 }
 
-function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, metaObj) {
+function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, prevMetaObj, nextMetaObj) {
+  const effectiveNextMeta = nextMetaObj || prevMetaObj || {};
+  const effectivePrevMeta = prevMetaObj || effectiveNextMeta;
   const summary = {
     enabled: true,
     api_ready: isCalendarApiReady_(),
@@ -877,16 +908,19 @@ function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, metaObj) 
     const beforeKey = before ? normalizeCompanyKey_(before.main_company) : "";
     const afterKey = after ? normalizeCompanyKey_(after.main_company) : "";
 
-    // 변경 없는 경우 스킵
-    if (beforeActive === afterActive && beforeKey === afterKey) return;
+    const beforeRole = beforeActive ? getUserCalendarRole_(email, effectivePrevMeta) : "none";
+    const afterRole = afterActive ? getUserCalendarRole_(email, effectiveNextMeta) : "none";
 
-    // 1) 이전 주기업 권한 회수 (삭제, 정지, 또는 주기업 변경)
-    if (beforeActive && (!afterActive || beforeKey !== afterKey)) {
-      const oldCal = resolveCompanyCalendar_(before.main_company, metaObj, ownedCals);
+    // 주기업 및 권한 단계 모두 변경 없는 경우 스킵
+    if (beforeRole === afterRole && beforeKey === afterKey) return;
+
+    // 1) 이전 주기업 권한 회수 (삭제, 정지, 권한없음 전환, 또는 주기업 변경)
+    if (beforeRole !== "none" && (afterRole === "none" || beforeKey !== afterKey)) {
+      const oldCal = resolveCompanyCalendar_(before.main_company, effectivePrevMeta, ownedCals);
       if (oldCal) {
         const rv = revokeCalendarWriter_(oldCal.id, email);
         if (rv.ok && rv.changed) {
-          summary.revoked.push({ email: email, company: before.main_company, calendar: oldCal.summary });
+          summary.revoked.push({ email: email, company: before.main_company, calendar: oldCal.summary, role: "none" });
         } else if (!rv.ok) {
           summary.errors.push({ email: email, company: before.main_company, action: "revoke", error: rv.error });
         }
@@ -895,13 +929,13 @@ function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, metaObj) 
       }
     }
 
-    // 2) 새 주기업 권한 부여 (신규 등록, 정지 해제, 또는 주기업 변경)
-    if (afterActive && (!beforeActive || beforeKey !== afterKey)) {
-      const newCal = resolveCompanyCalendar_(after.main_company, metaObj, ownedCals);
+    // 2) 새 주기업 권한 부여 또는 권한 단계 변경 (writer <-> reader)
+    if (afterRole !== "none" && (beforeRole !== afterRole || beforeKey !== afterKey)) {
+      const newCal = resolveCompanyCalendar_(after.main_company, effectiveNextMeta, ownedCals);
       if (newCal) {
-        const gr = grantCalendarWriter_(newCal.id, email);
+        const gr = setCalendarUserRole_(newCal.id, email, afterRole);
         if (gr.ok && gr.changed) {
-          summary.granted.push({ email: email, company: after.main_company, calendar: newCal.summary });
+          summary.granted.push({ email: email, company: after.main_company, calendar: newCal.summary, role: afterRole });
         } else if (!gr.ok) {
           summary.errors.push({ email: email, company: after.main_company, action: "grant", error: gr.error });
         }
@@ -926,14 +960,24 @@ function handleSingleCalendarAclSync_(body) {
   const prevCompany = normalizeCompanyNameClean_(body.prev_main_company || "");
   const suspended = Boolean(body.suspended) || isSuspendedStatus_(body.security_status || "");
   const deleted = Boolean(body.deleted);
-  const res = { ok: true, granted: [], revoked: [], skipped: [], errors: [] };
+  const hasExplicitRole = body.calendar_role !== undefined && body.calendar_role !== null && String(body.calendar_role).trim() !== "";
+  const desiredRole = hasExplicitRole
+    ? normalizeCalendarRole_(body.calendar_role)
+    : getUserCalendarRole_(email, meta);
+  const res = { ok: true, granted: [], revoked: [], skipped: [], errors: [], role: (deleted || suspended) ? "none" : desiredRole };
+
+  if (hasExplicitRole && isValidEmail_(email)) {
+    if (!meta.userCalendarRoles || typeof meta.userCalendarRoles !== "object") meta.userCalendarRoles = {};
+    meta.userCalendarRoles[email] = desiredRole;
+    try { writeAuthMeta_(meta); } catch (e) {}
+  }
 
   // 이전 이메일 또는 이전 주기업 권한 회수
   if (prevEmail && isValidEmail_(prevEmail) && prevCompany && (prevEmail !== email || normalizeCompanyKey_(prevCompany) !== normalizeCompanyKey_(company) || deleted || suspended)) {
     const oldCal = resolveCompanyCalendar_(prevCompany, meta, ownedCals);
     if (oldCal) {
       const rv = revokeCalendarWriter_(oldCal.id, prevEmail);
-      if (rv.ok && rv.changed) res.revoked.push({ email: prevEmail, company: prevCompany, calendar: oldCal.summary });
+      if (rv.ok && rv.changed) res.revoked.push({ email: prevEmail, company: prevCompany, calendar: oldCal.summary, role: "none" });
       else if (!rv.ok) res.errors.push({ email: prevEmail, company: prevCompany, error: rv.error });
     }
   }
@@ -946,13 +990,13 @@ function handleSingleCalendarAclSync_(body) {
     return res;
   }
 
-  if (deleted || suspended) {
+  if (deleted || suspended || desiredRole === "none") {
     const rv2 = revokeCalendarWriter_(cal.id, email);
-    if (rv2.ok && rv2.changed) res.revoked.push({ email: email, company: company, calendar: cal.summary });
+    if (rv2.ok && rv2.changed) res.revoked.push({ email: email, company: company, calendar: cal.summary, role: "none" });
     else if (!rv2.ok) res.errors.push({ email: email, company: company, error: rv2.error });
   } else {
-    const gr = grantCalendarWriter_(cal.id, email);
-    if (gr.ok && gr.changed) res.granted.push({ email: email, company: company, calendar: cal.summary });
+    const gr = setCalendarUserRole_(cal.id, email, desiredRole);
+    if (gr.ok && gr.changed) res.granted.push({ email: email, company: company, calendar: cal.summary, role: desiredRole });
     else if (!gr.ok) res.errors.push({ email: email, company: company, error: gr.error });
   }
   return res;
@@ -1318,6 +1362,7 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     groups: null,
     userMeta: {},
     companyCalendars: {},
+    userCalendarRoles: {},
     calendarSyncEnabled: true,
     calendarAutoCreate: false,
   };
@@ -1328,6 +1373,9 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     companyCalendars: (nextObj.companyCalendars && typeof nextObj.companyCalendars === "object")
       ? nextObj.companyCalendars
       : (base.companyCalendars || {}),
+    userCalendarRoles: (nextObj.userCalendarRoles && typeof nextObj.userCalendarRoles === "object")
+      ? nextObj.userCalendarRoles
+      : (base.userCalendarRoles || {}),
     calendarSyncEnabled: (typeof nextObj.calendarSyncEnabled === "boolean")
       ? nextObj.calendarSyncEnabled
       : (base.calendarSyncEnabled !== false),
@@ -1345,6 +1393,7 @@ function writeAuthMeta_(obj) {
     groups: Array.isArray(obj && obj.groups) ? obj.groups : null,
     userMeta: (obj && obj.userMeta && typeof obj.userMeta === "object") ? obj.userMeta : {},
     companyCalendars: (obj && obj.companyCalendars && typeof obj.companyCalendars === "object") ? obj.companyCalendars : {},
+    userCalendarRoles: (obj && obj.userCalendarRoles && typeof obj.userCalendarRoles === "object") ? obj.userCalendarRoles : {},
     calendarSyncEnabled: (obj && typeof obj.calendarSyncEnabled === "boolean") ? obj.calendarSyncEnabled : true,
     calendarAutoCreate: Boolean(obj && obj.calendarAutoCreate),
   };

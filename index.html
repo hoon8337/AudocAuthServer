@@ -38,7 +38,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.2.0</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.3.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -101,7 +101,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.2.0</span>
+            <span id="header-app-version">v4.3.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -136,7 +136,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.2.0</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.3.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -810,10 +810,20 @@
           </div>
         </div>
 
-        <div id="u-calendar-sync-hint" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2.5 text-xs text-indigo-900 flex items-start gap-2">
-          <i data-lucide="calendar-check-2" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
-          <div>
-            <strong class="font-bold">구글 캘린더 편집권한 자동 연동</strong> — 이메일 계정과 주기업을 저장하면 해당 주기업 캘린더에 <b>일정 변경(편집)</b> 권한이 자동 부여되며, 계정 정지·삭제 또는 주기업 변경 시 기존 권한이 자동 회수됩니다.
+        <div id="u-calendar-sync-hint" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-3 text-xs text-indigo-900 space-y-2.5">
+          <div class="flex items-start gap-2">
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
+            <div>
+              <strong class="font-bold">주기업 구글 캘린더 계정별 권한 설정</strong> — 이 이메일 계정에 부여할 주기업 캘린더 권한 단계를 직접 지정할 수 있습니다. (계정 정지·삭제 또는 주기업 변경 시 기존 권한 자동 회수)
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-0.5">
+            <label for="u-calendar-role" class="text-[11px] font-bold text-indigo-950 shrink-0">캘린더 권한 단계</label>
+            <select id="u-calendar-role" class="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-slate-800 text-xs font-semibold">
+              <option value="writer">편집 가능 (writer · 일정 추가·수정·삭제)</option>
+              <option value="reader">보기 전용 (reader · 일정 열람만 가능)</option>
+              <option value="none">권한 없음 (none · 캘린더 공유 제외)</option>
+            </select>
           </div>
         </div>
 
@@ -1083,7 +1093,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.2.0</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.3.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1095,7 +1105,7 @@
 
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
           <div class="font-bold text-slate-800">최신 업데이트 내역</div>
-          <p id="upd-release-notes" class="text-slate-600 leading-relaxed">주기업 구글 캘린더 자동 편집권한 부여·회수 및 인앱 버전 표기·원클릭 업데이트 기능</p>
+          <p id="upd-release-notes" class="text-slate-600 leading-relaxed">주기업 구글 캘린더 계정별 권한(편집/보기전용/권한없음) 개별 컨트롤 및 즉시 동기화 기능</p>
         </div>
 
         <div id="upd-extra-links" class="hidden flex flex-wrap gap-2 text-xs"></div>
@@ -1125,7 +1135,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '4.2.0';
+      const APP_VERSION = '4.3.0';
       const APP_BUILD_DATE = '2027-01-01';
       const STORAGE_KEY = 'audoc_auth_server_state_v1';
       let latestUpdateInfo = null;
@@ -1216,6 +1226,7 @@
             { id: 'log_1', time: nowStr(), action: 'SYSTEM_INIT', target: '오독인증서버', detail: '샘플 DB 로드 완료 (실제 password.csv 불러오기 가능)' }
           ],
           companyCalendars: {},
+          userCalendarRoles: {},
           calendarSyncEnabled: true,
           calendarAutoCreate: false,
           googleCalendars: [],
@@ -1255,6 +1266,7 @@
               if (!Array.isArray(parsed.activities)) parsed.activities = def.activities;
               if (!Array.isArray(parsed.downloadLinks)) parsed.downloadLinks = def.downloadLinks;
               if (!parsed.companyCalendars || typeof parsed.companyCalendars !== 'object') parsed.companyCalendars = {};
+              if (!parsed.userCalendarRoles || typeof parsed.userCalendarRoles !== 'object') parsed.userCalendarRoles = {};
               if (typeof parsed.calendarSyncEnabled !== 'boolean') parsed.calendarSyncEnabled = true;
               if (typeof parsed.calendarAutoCreate !== 'boolean') parsed.calendarAutoCreate = false;
               if (!Array.isArray(parsed.googleCalendars)) parsed.googleCalendars = [];
@@ -1409,6 +1421,7 @@
           groups: Array.isArray(state.groups) ? state.groups : [],
           userMeta,
           companyCalendars: (state.companyCalendars && typeof state.companyCalendars === 'object') ? state.companyCalendars : {},
+          userCalendarRoles: (state.userCalendarRoles && typeof state.userCalendarRoles === 'object') ? state.userCalendarRoles : {},
           calendarSyncEnabled: state.calendarSyncEnabled !== false,
           calendarAutoCreate: Boolean(state.calendarAutoCreate),
         };
@@ -1483,6 +1496,9 @@
           }
           if (metaObj && metaObj.companyCalendars && typeof metaObj.companyCalendars === 'object') {
             state.companyCalendars = { ...(state.companyCalendars || {}), ...metaObj.companyCalendars };
+          }
+          if (metaObj && metaObj.userCalendarRoles && typeof metaObj.userCalendarRoles === 'object') {
+            state.userCalendarRoles = { ...(state.userCalendarRoles || {}), ...metaObj.userCalendarRoles };
           }
           if (metaObj && typeof metaObj.calendarSyncEnabled === 'boolean') {
             state.calendarSyncEnabled = metaObj.calendarSyncEnabled;
@@ -1763,7 +1779,7 @@
                 const rCnt = Array.isArray(cs.revoked) ? cs.revoked.length : 0;
                 const eCnt = Array.isArray(cs.errors) ? cs.errors.length : 0;
                 if (gCnt > 0) {
-                  cs.granted.forEach(x => addLog('CALENDAR_GRANT', x.email, `주기업 캘린더(${x.calendar || x.company}) 편집권한 자동 부여`));
+                  cs.granted.forEach(x => addLog('CALENDAR_GRANT', x.email, `주기업 캘린더(${x.calendar || x.company}) ${x.role === 'reader' ? '보기전용(reader)' : '편집(writer)'} 권한 적용`));
                 }
                 if (rCnt > 0) {
                   cs.revoked.forEach(x => addLog('CALENDAR_REVOKE', x.email, `주기업 캘린더(${x.calendar || x.company}) 편집권한 자동 회수`));
@@ -1805,6 +1821,42 @@
 
       function normalizeCompanyKeyClient(name) {
         return normalizeCompanyName(name).replace(/\(주\)|주식회사|㈜/g, '').replace(/\s+/g, '').toLowerCase();
+      }
+
+      function normalizeCalendarRole(role) {
+        const r = String(role || '').trim().toLowerCase();
+        if (r === 'reader' || r === 'read' || r === 'view' || r === '보기' || r === '보기전용') return 'reader';
+        if (r === 'none' || r === 'off' || r === 'revoke' || r === '없음' || r === '권한없음' || r === '제외') return 'none';
+        return 'writer';
+      }
+
+      function getUserCalendarRole(email) {
+        const key = String(email || '').trim().toLowerCase();
+        if (!key) return 'writer';
+        const map = (state.userCalendarRoles && typeof state.userCalendarRoles === 'object') ? state.userCalendarRoles : {};
+        return Object.prototype.hasOwnProperty.call(map, key) ? normalizeCalendarRole(map[key]) : 'writer';
+      }
+
+      function getCalendarRoleLabel(role) {
+        const r = normalizeCalendarRole(role);
+        if (r === 'reader') return '보기전용';
+        if (r === 'none') return '권한없음';
+        return '편집';
+      }
+
+      function renderCalendarRoleBadge(user) {
+        if (!user || !(user.username || '').includes('@')) return '';
+        if (/정지|차단|해킹|lock|suspend/i.test(user.security_status || '')) {
+          return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700">캘린더 회수</span>';
+        }
+        const role = getUserCalendarRole(user.username);
+        if (role === 'reader') {
+          return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">캘린더 보기전용</span>';
+        }
+        if (role === 'none') {
+          return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">캘린더 권한없음</span>';
+        }
+        return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">캘린더 편집</span>';
       }
 
       function findMatchedCalendarForCompany(compName) {
@@ -1865,7 +1917,7 @@
             const okCnt = (res.already_ok || []).length;
             const sCnt = (res.skipped || []).length;
             const eCnt = (res.errors || []).length;
-            (res.granted || []).forEach(x => addLog('CALENDAR_GRANT', x.email, `주기업 캘린더(${x.calendar || x.company}) 편집권한 부여`));
+            (res.granted || []).forEach(x => addLog('CALENDAR_GRANT', x.email, `주기업 캘린더(${x.calendar || x.company}) ${x.role === 'reader' ? '보기전용(reader)' : '편집(writer)'} 권한 부여`));
             (res.revoked || []).forEach(x => addLog('CALENDAR_REVOKE', x.email, `주기업 캘린더(${x.calendar || x.company}) 편집권한 회수`));
             (res.errors || []).forEach(x => addLog('CALENDAR_ERROR', x.email || 'calendar', x.error || '동기화 오류'));
             saveState();
@@ -2072,7 +2124,7 @@
                 ${u.memo ? `<div class="text-xs text-slate-500">${escapeHtml(u.memo)}</div>` : ''}
               </td>
               <td class="py-3 px-3">
-                <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isEmail ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${isEmail ? '포탈·캠프로' : '오독 PC'}</span>
+                <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isEmail ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${isEmail ? '포탈·캠프로' : '오독 PC'}</span>${isEmail ? renderCalendarRoleBadge(u) : ''}
                 <div class="text-xs text-slate-600 mt-1">${escapeHtml(getGroupName(u.group_id))}</div>
               </td>
               <td class="py-3 px-3">
@@ -2218,6 +2270,9 @@
             const ownedCals = (state.googleCalendars || []).filter(c => !c.primary);
             const emailUsers = linkedUsers.filter(u => (u.username || '').includes('@'));
             const activeEmails = emailUsers.filter(u => !/정지|차단|해킹|lock|suspend/i.test(u.security_status || ''));
+            const writerCnt = activeEmails.filter(u => getUserCalendarRole(u.username) === 'writer').length;
+            const readerCnt = activeEmails.filter(u => getUserCalendarRole(u.username) === 'reader').length;
+            const noneCnt = activeEmails.filter(u => getUserCalendarRole(u.username) === 'none').length;
             const apiWarn = state.calendarApiReady === false;
             return `
             <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3 text-xs">
@@ -2227,8 +2282,8 @@
                     <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
                   </span>
                   <div>
-                    <h4 class="text-sm font-bold text-indigo-950">구글 캘린더 자동 편집권한 연동</h4>
-                    <p class="text-[11px] text-indigo-800/80">이 주기업 이메일 계정 ${emailUsers.length}명 중 정상 ${activeEmails.length}명 편집권한 자동 부여 · 정지/삭제 시 회수</p>
+                    <h4 class="text-sm font-bold text-indigo-950">구글 캘린더 계정별 권한 연동</h4>
+                    <p class="text-[11px] text-indigo-800/80">이메일 ${emailUsers.length}명 — 편집 ${writerCnt} · 보기전용 ${readerCnt} · 권한없음 ${noneCnt} (아래 계정별 즉시 변경 가능)</p>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -2277,15 +2332,21 @@
             <h4 class="text-sm font-bold text-slate-800">이 주기업에 배정된 계정 (${linkedUsers.length}명)</h4>
             <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
               ${linkedUsers.map(u => `
-                <div class="px-3.5 py-2.5 flex items-center justify-between bg-white">
-                  <div>
+                <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white">
+                  <div class="min-w-0">
                     <span class="font-bold text-slate-900">${escapeHtml(u.username)}</span>
                     <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${u.account_type === 'portal_email' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${u.account_type === 'portal_email' ? '포탈·캠프로' : '오독 PC'}</span>
-                    ${(u.username || '').includes('@') ? (/정지|차단|해킹|lock|suspend/i.test(u.security_status || '')
-                      ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700">캘린더 회수</span>'
-                      : '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700">캘린더 편집</span>') : ''}
+                    ${renderCalendarRoleBadge(u)}
                   </div>
-                  <button data-action="edit-user" data-id="${escapeHtml(u.id)}" class="text-blue-600 font-semibold hover:underline">편집</button>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${(u.username || '').includes('@') && !/정지|차단|해킹|lock|suspend/i.test(u.security_status || '') ? `
+                      <select data-action="change-user-cal-role" data-email="${escapeHtml(u.username)}" data-company="${escapeHtml(sel.name)}" title="이 계정의 주기업 캘린더 권한" class="min-h-[30px] px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50/50 text-slate-800 text-[11px] font-semibold">
+                        <option value="writer" ${getUserCalendarRole(u.username) === 'writer' ? 'selected' : ''}>편집 (writer)</option>
+                        <option value="reader" ${getUserCalendarRole(u.username) === 'reader' ? 'selected' : ''}>보기전용 (reader)</option>
+                        <option value="none" ${getUserCalendarRole(u.username) === 'none' ? 'selected' : ''}>권한없음 (none)</option>
+                      </select>` : ''}
+                    <button data-action="edit-user" data-id="${escapeHtml(u.id)}" class="text-blue-600 font-semibold hover:underline">편집</button>
+                  </div>
                 </div>
               `).join('') || '<p class="p-4 text-center text-slate-400">배정된 계정이 없습니다.</p>'}
             </div>
@@ -2582,11 +2643,15 @@
           document.getElementById('u-perm-book').checked = !!u.perm_bookbinding;
           document.getElementById('u-sec-status').value = u.security_status || '';
           document.getElementById('u-memo').value = u.memo || '';
+          const calRoleSel = document.getElementById('u-calendar-role');
+          if (calRoleSel) calRoleSel.value = getUserCalendarRole(u.username);
         } else {
           document.getElementById('modal-user-title').textContent = '신규 사용자 등록';
           document.getElementById('u-id').value = '';
           document.getElementById('u-group').value = state.groups[1]?.id || '';
           document.getElementById('u-main-comp').value = state.mainCompanies[0]?.id || '';
+          const calRoleSel = document.getElementById('u-calendar-role');
+          if (calRoleSel) calRoleSel.value = 'writer';
         }
         syncUserModalTypeUI();
         document.getElementById('modal-user').classList.remove('hidden');
@@ -2700,13 +2765,23 @@
           memo: document.getElementById('u-memo').value.trim()
         };
 
+        if (acctType === 'portal_email' && username.includes('@')) {
+          const calRoleEl = document.getElementById('u-calendar-role');
+          const pickedRole = normalizeCalendarRole(calRoleEl ? calRoleEl.value : 'writer');
+          if (!state.userCalendarRoles || typeof state.userCalendarRoles !== 'object') state.userCalendarRoles = {};
+          if (existing && existing.username && existing.username.toLowerCase() !== username.toLowerCase()) {
+            delete state.userCalendarRoles[existing.username.toLowerCase()];
+          }
+          state.userCalendarRoles[username.toLowerCase()] = pickedRole;
+          record.calendar_role = pickedRole;
+        }
         if (existing) {
           Object.assign(existing, record);
-          addLog('USER_UPDATE', username, `상태=${record.security_status || '정상'}`); scheduleGasAutoSave();
+          addLog('USER_UPDATE', username, `상태=${record.security_status || '정상'}${acctType === 'portal_email' ? ` · 캘린더=${getCalendarRoleLabel(record.calendar_role)}` : ''}`); scheduleGasAutoSave();
           showToast(`${username} 계정이 수정되었습니다.`, 'success');
         } else {
           state.users.push(record);
-          addLog('USER_CREATE', username, `유형=${acctType}`); scheduleGasAutoSave();
+          addLog('USER_CREATE', username, `유형=${acctType}${acctType === 'portal_email' ? ` · 캘린더=${getCalendarRoleLabel(record.calendar_role)}` : ''}`); scheduleGasAutoSave();
           showToast(`${username} 계정이 등록되었습니다.`, 'success');
         }
         saveState();
@@ -3266,6 +3341,21 @@
           saveState();
           scheduleGasAutoSave();
           showToast(state.calendarAutoCreate ? '일치하는 주기업 캘린더가 없으면 자동 생성합니다.' : '기존 주기업 캘린더가 있을 때만 권한을 부여합니다.', 'info');
+        } else if (e.target && e.target.dataset && e.target.dataset.action === 'change-user-cal-role') {
+          const email = String(e.target.dataset.email || '').trim().toLowerCase();
+          const comp = String(e.target.dataset.company || '').trim();
+          const newRole = normalizeCalendarRole(e.target.value);
+          if (!email) return;
+          if (!state.userCalendarRoles || typeof state.userCalendarRoles !== 'object') state.userCalendarRoles = {};
+          state.userCalendarRoles[email] = newRole;
+          const uObj = state.users.find(x => (x.username || '').toLowerCase() === email);
+          if (uObj) uObj.calendar_role = newRole;
+          addLog('CALENDAR_ROLE', email, `주기업(${comp}) 캘린더 권한 → ${getCalendarRoleLabel(newRole)}(${newRole})`);
+          saveState();
+          scheduleGasAutoSave();
+          renderCompanies();
+          renderUsers();
+          showToast(`${email} 캘린더 권한을 '${getCalendarRoleLabel(newRole)}'로 변경하고 동기화를 예약했습니다.`, 'success');
         }
       });
 
