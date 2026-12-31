@@ -1,0 +1,76 @@
+name: Build AuDoc Auth Server PC App (.exe)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'pc_app/**'
+      - 'version.json'
+      - '.github/workflows/build_exe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Read version from pc_app/patch_manifest.json
+        id: meta
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw -Encoding UTF8 "pc_app/patch_manifest.json" | ConvertFrom-Json
+          $ver = $manifest.version
+          $notes = $manifest.releaseNotes
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "exe_name=AuDoc_Auth_Server_v$ver.exe" >> $env:GITHUB_OUTPUT
+          echo "notes=$notes" >> $env:GITHUB_OUTPUT
+
+      - name: Install PyInstaller and pywebview
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pywebview
+
+      - name: Build Windows .exe
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name "AuDoc_Auth_Server_v${{ steps.meta.outputs.version }}" pc_app/AuDoc_Auth_Server_App.py
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ steps.meta.outputs.version }}"
+          name: "오독인증서버 v${{ steps.meta.outputs.version }}"
+          body: "${{ steps.meta.outputs.notes }}"
+          files: "dist/AuDoc_Auth_Server_v${{ steps.meta.outputs.version }}.exe"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync Release .exe to Google Drive (13.AuDoc_Auth_Server) via GAS Webhook
+        if: ${{ secrets.GAS_AUTH_EXEC_URL != '' }}
+        shell: pwsh
+        env:
+          GAS_URL: ${{ secrets.GAS_AUTH_EXEC_URL }}
+          WEBHOOK_SECRET: ${{ secrets.PATCH_WEBHOOK_SECRET }}
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $exeName = "${{ steps.meta.outputs.exe_name }}"
+          $dlUrl = "https://github.com/${{ github.repository }}/releases/download/v$ver/$exeName"
+          $body = @{
+            action = "syncPatchFromRelease"
+            secret = $env:WEBHOOK_SECRET
+            version = $ver
+            fileName = $exeName
+            downloadUrl = $dlUrl
+            releaseNotes = "${{ steps.meta.outputs.notes }}"
+          } | ConvertTo-Json -Compress
+          $resp = Invoke-RestMethod -Uri $env:GAS_URL -Method Post -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
+          Write-Host "GAS Sync Response:" ($resp | ConvertTo-Json -Compress)
