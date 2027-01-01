@@ -1,9 +1,9 @@
 {
-  "latest_version": "4.6.2",
+  "latest_version": "4.6.3",
   "build_date": "2027-01-01",
   "min_apk_version": "1.0",
-  "release_notes": "v4.6.2 GitHub 단일 저장소 통합 및 13.3AuDoc_Auth_Server 최종 설치파일 자동 동기화: GitHub 푸시 시 PWA 자동 배포 + Windows .exe 자동 빌드/릴리스 + 13.3AuDoc_Auth_Server 자동 동기화, 안드로이드/iOS PWA 홈화면 바로설치 아이콘(192/512px) 추가 및 로컬서버/GAS/PC앱 소스 통합 관리",
-  "updated_at": "2027-01-01 19:38:00",
-  "version": "4.6.2",
+  "release_notes": "v4.6.3 최종 설치·패치 저장위치 일원화: G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server 단일 폴더 자동 동기화 적용 및 GitHub Actions GAS 웹훅(text/plain + 180초 타임아웃) 안정화",
+  "updated_at": "2027-01-01 20:06:00",
+  "version": "4.6.3",
   "notes": "하위기업 세부설정에 오독포탈 노출 폴더 탭(배포폴더·주기업공유폴더·사진공유폴더) 다중 선택 추가 (기본: 배포폴더 + 주기업공유폴더)"
 }

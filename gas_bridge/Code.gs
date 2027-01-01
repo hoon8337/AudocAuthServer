@@ -10,11 +10,11 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.6.2";
+const APP_VERSION = "4.6.3";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
-const DEPLOY_INSTALL_FOLDER_ID = "1qw5Gaf6m1ZNw3OQQ8JqHaEYYsRESfQmo"; // G:\내 드라이브\13.3AuDoc_Auth_Server (PC/모바일 최종 설치·패치 폴더)
+const DEPLOY_INSTALL_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // G:\내 드라이브\10.Program\13.AuDoc_Auth_Server (PC/모바일 최종 설치·패치 통합 폴더)
 const VERSION_MANIFEST_FILENAME = "version_manifest.json";
 const MASTER_CSV_FILE_ID = "1rMh7CtJo5b3G4WHc51sI9eW4Zl-o-x7L";
 const PHOTO_ROOT_FOLDER_ID = "1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq";
@@ -1539,7 +1539,7 @@ function handleSyncPatchFromRelease_(body) {
     return { ok: false, error: "다운로드된 파일이 유효한 Windows 실행파일(MZ)이 아닙니다." };
   }
 
-  // 최종 설치 파일은 G:\내 드라이브\13.3AuDoc_Auth_Server(DEPLOY_INSTALL_FOLDER_ID)에서 일원 관리
+  // 최종 설치 파일은 G:\내 드라이브\10.Program\13.AuDoc_Auth_Server(DEPLOY_INSTALL_FOLDER_ID)에서 일원 관리
   const folder = DriveApp.getFolderById(DEPLOY_INSTALL_FOLDER_ID);
   const allIt = folder.getFiles();
   while (allIt.hasNext()) {
@@ -1638,7 +1638,7 @@ function handleDownloadPatchChunk_(body) {
     } catch (e) {}
   }
   if (!targetFile) {
-    return { ok: false, error: "13.3AuDoc_Auth_Server 폴더에서 .exe 패치 파일을 찾을 수 없습니다." };
+    return { ok: false, error: "10.Program > 13.AuDoc_Auth_Server 폴더에서 .exe 패치 파일을 찾을 수 없습니다." };
   }
   const bytes = targetFile.getBlob().getBytes();
   const totalSize = bytes.length;

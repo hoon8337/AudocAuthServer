@@ -17,7 +17,7 @@ from pathlib import Path
 
 import webview
 
-APP_VERSION = "4.6.2"
+APP_VERSION = "4.6.3"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 GAS_EXEC_URL = os.environ.get(
     "AUDOC_AUTH_GAS_URL",
@@ -70,7 +70,7 @@ class AuthAppNativeApi:
         # 1) GitHub Releases CDN 직접 다운로드 우선
         if direct_url.startswith("http"):
             try:
-                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.6.2"})
+                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.6.3"})
                 with urllib.request.urlopen(req, timeout=60) as resp:
                     data = resp.read()
                 if len(data) > 1024 and data[:2] == b"MZ":
@@ -78,7 +78,7 @@ class AuthAppNativeApi:
             except Exception:
                 exe_bytes.clear()
 
-        # 2) 폴백: GAS downloadPatchChunk 청크 다운로드 (13.3AuDoc_Auth_Server)
+        # 2) 폴백: GAS downloadPatchChunk 청크 다운로드 (10.Program/13.AuDoc_Auth_Server)
         if not exe_bytes:
             file_id = str(info.get("fileId") or "").strip()
             offset = 0
