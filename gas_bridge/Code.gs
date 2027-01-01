@@ -10,7 +10,7 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.6.4";
+const APP_VERSION = "4.6.5";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
@@ -1555,6 +1555,31 @@ function handleSyncPatchFromRelease_(body) {
   }
   const savedFile = folder.createFile(blob);
 
+  // Android APK도 함께 전달된 경우 같은 폴더(10.Program/13.AuDoc_Auth_Server)에 자동 동기화
+  let savedApk = null;
+  let apkBytesLen = 0;
+  const apkDownloadUrl = String((body && body.apkDownloadUrl) || "").trim();
+  const apkFileName = String((body && body.apkFileName) || ("AuDoc_Auth_Server_v" + version + ".apk")).trim();
+  if (apkDownloadUrl && /\.apk$/i.test(apkFileName)) {
+    const apkResp = UrlFetchApp.fetch(apkDownloadUrl, { followRedirects: true, muteHttpExceptions: true });
+    if (apkResp.getResponseCode() === 200) {
+      const apkBlob = apkResp.getBlob().setName(apkFileName);
+      const apkBytes = apkBlob.getBytes();
+      // APK(ZIP) 매직 헤더('PK') 검증
+      if (apkBytes && apkBytes.length > 1024 && apkBytes[0] === 80 && apkBytes[1] === 75) {
+        const apkIt = folder.getFiles();
+        while (apkIt.hasNext()) {
+          const oldA = apkIt.next();
+          if (/^AuDoc_Auth_Server_v[\d.]+\.apk$/i.test(String(oldA.getName() || ""))) {
+            try { oldA.setTrashed(true); } catch (e) {}
+          }
+        }
+        savedApk = folder.createFile(apkBlob);
+        apkBytesLen = apkBytes.length;
+      }
+    }
+  }
+
   const nowText = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
   const patchManifest = {
     version: version,
@@ -1562,6 +1587,10 @@ function handleSyncPatchFromRelease_(body) {
     fileId: savedFile.getId(),
     fileSize: bytes.length,
     directDownloadUrl: downloadUrl,
+    apkFileName: savedApk ? apkFileName : "",
+    apkFileId: savedApk ? savedApk.getId() : "",
+    apkFileSize: apkBytesLen,
+    apkDownloadUrl: apkDownloadUrl,
     releaseNotes: releaseNotes,
     updatedAt: nowText,
   };
@@ -1575,6 +1604,11 @@ function handleSyncPatchFromRelease_(body) {
   vManifest.exe_file_id = savedFile.getId();
   vManifest.exe_file_name = fileName;
   vManifest.exe_download_url = downloadUrl;
+  if (savedApk) {
+    vManifest.apk_file_id = savedApk.getId();
+    vManifest.apk_file_name = apkFileName;
+    vManifest.apk_download_url = apkDownloadUrl;
+  }
   writeJsonToAuthFolder_(VERSION_MANIFEST_FILENAME, vManifest);
 
   return {
@@ -1583,6 +1617,9 @@ function handleSyncPatchFromRelease_(body) {
     fileId: savedFile.getId(),
     fileName: fileName,
     fileSize: bytes.length,
+    apkFileId: savedApk ? savedApk.getId() : "",
+    apkFileName: savedApk ? apkFileName : "",
+    apkFileSize: apkBytesLen,
     updatedAt: nowText,
   };
 }

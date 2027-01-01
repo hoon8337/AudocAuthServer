@@ -1,7 +1,7 @@
 {
-  "version": "4.6.4",
+  "version": "4.6.5",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v4.6.4 오독포탈 동일 구조 전환(GAS 상단 배너 완전 제거 & PC .exe 자동패치 활성화): Windows PC 앱(.exe)이 GitHub Pages PWA를 직접 로드하고 백엔드 통신만 GAS RPC로 분리하여 'Google Apps Script 사용자가 만들었습니다' 배너 완전 제거, pywebview .exe 자가교체 자동업데이트 활성화, 상단 버전 배지 하드코딩(v4.6.1) 수정",
-  "updatedAt": "2027-01-01 20:20:00"
+  "releaseNotes": "v4.6.5 Windows(.exe) + Android(.apk) 동시 자동 빌드 및 G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server 자동 저장 파이프라인 완성",
+  "updatedAt": "2027-01-01 20:30:00"
 }
