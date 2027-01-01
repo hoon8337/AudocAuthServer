@@ -39,7 +39,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.6.5</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.6.6</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -106,7 +106,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.6.5</span>
+            <span id="header-app-version">v4.6.6</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -141,7 +141,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.6.5</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.6.6</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -926,69 +926,119 @@
           </label>
 
           <div id="u-advanced-panel" class="hidden p-3.5 space-y-3 border-t border-slate-200 bg-white">
-            <div id="u-scope-section" class="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-3 text-xs text-emerald-950 space-y-2.5">
+            <div id="u-scope-section" class="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-3 text-xs text-emerald-950 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700 shrink-0"></i>
-                  <strong class="font-bold">특정 하위기업에 대한 권한 · 파일 격리 정책</strong>
+                  <strong class="font-bold">폴더별 권한 · 하위기업 격리 · 파일 확장자 정책</strong>
                 </div>
                 <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">관리자 선택 작동</span>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label for="u-scope-mode" class="block text-[11px] font-bold text-emerald-900 mb-1">접근 폴더 범위</label>
-                  <select id="u-scope-mode" class="w-full min-h-[36px] px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-800 text-xs font-semibold">
-                    <option value="all">주기업 전체 (모든 하위기업 포함)</option>
-                    <option value="sub_only">특정 하위기업만 (1~N개 격리)</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="u-portal-role" class="block text-[11px] font-bold text-emerald-900 mb-1">포탈 폴더 권한</label>
-                  <select id="u-portal-role" class="w-full min-h-[36px] px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-800 text-xs font-semibold">
-                    <option value="editor">편집 가능 (업로드·수정·삭제)</option>
-                    <option value="viewer">보기전용 (열람·다운로드만)</option>
-                  </select>
+              <div class="rounded-lg bg-white/85 border border-emerald-200/80 px-2.5 py-2 text-[11px] text-emerald-900 leading-relaxed">
+                • <b>하위기업을 1개도 선택하지 않으면(미선택)</b> 주기업 하위 <b>전체 허용</b>으로 간주되어, 추후 누가 임의로 새 하위기업을 추가해도 포탈·캠프로에 즉시 표시됩니다.<br />
+                • <b>편집 가능(업로드·수정·삭제)</b> 선택 시 모든 편집 동작이 허용되며, <b>허용 확장자</b>를 입력한 경우에만 해당 확장자로 파일이 통제됩니다.
+              </div>
+
+              <!-- 1) 배포폴더 (다운로드 전용 고정) -->
+              <div class="rounded-xl bg-white border border-slate-200 p-2.5 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-900">
+                    <input id="u-deploy-visible" type="checkbox" class="rounded border-slate-400 text-slate-700" checked />
+                    <span>📦 배포폴더 노출</span>
+                  </label>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold border border-slate-200">읽기 · 다운로드 전용 고정 (업로드·수정·삭제 불가)</span>
                 </div>
               </div>
-              <div id="u-scope-subs-wrap" class="hidden space-y-1.5 bg-white/90 rounded-lg border border-emerald-200 p-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold text-emerald-900">허용할 특정 하위기업 선택 (1개 이상)</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" id="btn-u-subs-all" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold hover:bg-emerald-200">전체선택</button>
-                    <button type="button" id="btn-u-subs-none" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold hover:bg-slate-200">해제</button>
+
+              <!-- 2) 주기업 공유폴더 (독립 정책) -->
+              <div id="u-buyer-policy-card" class="rounded-xl bg-white border border-blue-200 p-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-blue-950">
+                    <input id="u-buyer-visible" type="checkbox" class="rounded border-blue-400 text-blue-600" checked />
+                    <span>🏢 주기업 공유폴더 (1_1.AuDoc 구매업체)</span>
+                  </label>
+                  <span id="u-buyer-subs-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">🟢 전체 허용 (신규 하위기업 자동 표시)</span>
+                </div>
+                <div id="u-buyer-policy-body" class="space-y-2.5">
+                  <div>
+                    <label for="u-buyer-role" class="block text-[11px] font-bold text-blue-900 mb-1">주기업 공유폴더 권한</label>
+                    <select id="u-buyer-role" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white text-slate-800 text-xs font-semibold">
+                      <option value="editor">편집 가능 (업로드·수정·삭제 전체 허용 · 확장자 통제)</option>
+                      <option value="viewer">보기전용 (열람·다운로드만)</option>
+                    </select>
+                  </div>
+                  <div class="space-y-1.5 bg-blue-50/50 rounded-lg border border-blue-200/80 p-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold text-blue-950">허용할 하위기업 선택 <span class="font-normal text-blue-700">(선택 안 함 = 주기업 하위 전체 허용)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" id="btn-u-buyer-subs-clear" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold hover:bg-emerald-200">선택 해제 (전체 허용)</button>
+                      </div>
+                    </div>
+                    <div id="u-buyer-subs-list" class="max-h-28 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px]"></div>
+                    <div class="flex gap-1.5 pt-1">
+                      <input id="u-buyer-sub-custom" type="text" placeholder="목록에 없는 하위기업명 직접 입력 후 추가" class="flex-1 min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" />
+                      <button type="button" id="btn-u-buyer-sub-add" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold">추가</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label for="u-buyer-exts" class="block text-[11px] font-semibold text-blue-900 mb-1">허용 확장자 (비우면 전체 허용)</label>
+                      <input id="u-buyer-exts" type="text" placeholder="예: hwp, hwpx, pdf, xlsx, docx" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-blue-300 bg-white text-xs" />
+                    </div>
+                    <div>
+                      <label for="u-buyer-keywords" class="block text-[11px] font-semibold text-blue-900 mb-1">파일명 포함 키워드 (비우면 전체)</label>
+                      <input id="u-buyer-keywords" type="text" placeholder="예: 유지보수결과서, 성능점검결과서" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-blue-300 bg-white text-xs" />
+                    </div>
                   </div>
                 </div>
-                <div id="u-scope-subs-list" class="max-h-32 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px]"></div>
-                <div class="flex gap-1.5 pt-1">
-                  <input id="u-scope-sub-custom" type="text" placeholder="목록에 없는 하위기업명 직접 입력 후 추가" class="flex-1 min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-300 text-[11px]" />
-                  <button type="button" id="btn-u-sub-add-custom" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">추가</button>
-                </div>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label for="u-allowed-exts" class="block text-[11px] font-semibold text-emerald-900 mb-1">허용 확장자 (비우면 전체)</label>
-                  <input id="u-allowed-exts" type="text" placeholder="예: pdf 또는 pdf, hwp, hwpx" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-300 bg-white text-xs" />
+
+              <!-- 3) 사진공유폴더 (독립 정책 · 포탈 사진탭 + 캠프로 공통) -->
+              <div id="u-photo-policy-card" class="rounded-xl bg-white border border-amber-200 p-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-amber-950">
+                    <input id="u-photo-visible" type="checkbox" class="rounded border-amber-400 text-amber-600" checked />
+                    <span>📸 사진공유폴더 (5.1.PHOTO · 포탈/캠프로 공통)</span>
+                  </label>
+                  <span id="u-photo-subs-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">🟢 전체 허용 (신규 하위기업 자동 표시)</span>
                 </div>
-                <div>
-                  <label for="u-name-keywords" class="block text-[11px] font-semibold text-emerald-900 mb-1">파일명 포함 키워드 (비우면 전체)</label>
-                  <input id="u-name-keywords" type="text" placeholder="예: 유지보수결과서, 성능점검결과서" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-300 bg-white text-xs" />
-                </div>
-              </div>
-              <div class="rounded-lg bg-white border border-emerald-200 p-2.5 space-y-1.5">
-                <div class="text-[11px] font-bold text-emerald-900">오독포탈 노출 폴더 탭 선택 <span class="font-normal text-emerald-700">(기본: 배포폴더 · 주기업 공유폴더)</span></div>
-                <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-emerald-950">
-                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input id="u-tab-deploy" type="checkbox" class="rounded border-emerald-400" checked />
-                    <span>📦 배포폴더</span>
-                  </label>
-                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input id="u-tab-buyer" type="checkbox" class="rounded border-emerald-400" checked />
-                    <span>🏢 주기업 공유폴더 <span class="text-emerald-700 font-normal">(선택된 하위기업)</span></span>
-                  </label>
-                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input id="u-tab-photo" type="checkbox" class="rounded border-emerald-400" />
-                    <span>📸 사진공유폴더</span>
-                  </label>
+                <div id="u-photo-policy-body" class="space-y-2.5">
+                  <div>
+                    <label for="u-photo-role" class="block text-[11px] font-bold text-amber-900 mb-1">사진공유폴더 권한 (캠프로 포함)</label>
+                    <select id="u-photo-role" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-slate-800 text-xs font-semibold">
+                      <option value="editor">편집 가능 (촬영·업로드·수정·삭제 전체 허용 · 확장자 통제)</option>
+                      <option value="viewer">보기전용 (열람·다운로드만 · 캠프로 촬영/업로드 제한)</option>
+                    </select>
+                  </div>
+                  <div class="space-y-1.5 bg-amber-50/50 rounded-lg border border-amber-200/80 p-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold text-amber-950">허용할 하위기업 선택 <span class="font-normal text-amber-700">(선택 안 함 = 주기업 하위 전체 허용)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" id="btn-u-photo-subs-clear" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold hover:bg-emerald-200">선택 해제 (전체 허용)</button>
+                      </div>
+                    </div>
+                    <div id="u-photo-subs-list" class="max-h-28 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px]"></div>
+                    <div class="flex gap-1.5 pt-1">
+                      <input id="u-photo-sub-custom" type="text" placeholder="목록에 없는 하위기업명 직접 입력 후 추가" class="flex-1 min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" />
+                      <button type="button" id="btn-u-photo-sub-add" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">추가</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <div class="flex items-center justify-between gap-1 mb-1">
+                        <label for="u-photo-exts" class="block text-[11px] font-semibold text-amber-900">허용 확장자 (비우면 전체)</label>
+                        <div class="flex items-center gap-1">
+                          <button type="button" id="btn-u-photo-exts-media" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold hover:bg-amber-200">사진·영상 기본</button>
+                          <button type="button" id="btn-u-photo-exts-clear" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold hover:bg-slate-200">비우기</button>
+                        </div>
+                      </div>
+                      <input id="u-photo-exts" type="text" placeholder="예: jpg, jpeg, png, heic, mov, mp4, dng" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs" />
+                    </div>
+                    <div>
+                      <label for="u-photo-keywords" class="block text-[11px] font-semibold text-amber-900 mb-1">파일명 포함 키워드 (비우면 전체)</label>
+                      <input id="u-photo-keywords" type="text" placeholder="비우면 모든 파일명 허용 (권장)" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1291,7 +1341,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.6.5</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.6.6</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1458,7 +1508,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '4.6.5';
+      const APP_VERSION = '4.6.6';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -3426,13 +3476,19 @@
         });
       });
 
+      function refreshBothFolderSubCheckboxes(mcIds) {
+        const buyerSubs = Array.from(document.querySelectorAll('.u-buyer-sub-chk:checked')).map(el => el.value);
+        const photoSubs = Array.from(document.querySelectorAll('.u-photo-sub-chk:checked')).map(el => el.value);
+        renderFolderSubCheckboxes('buyer', mcIds, buyerSubs);
+        renderFolderSubCheckboxes('photo', mcIds, photoSubs);
+      }
+
       document.getElementById('u-main-comps-list')?.addEventListener('change', (e) => {
         if (!e.target.classList.contains('u-main-comp-chk')) return;
         const selectedMcIds = getSelectedModalMainCompIds();
         updateMainCompSelectionSummary();
         renderUserModalCalendarList(document.getElementById('u-username')?.value || '', selectedMcIds);
-        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
-        renderUserScopeSubCheckboxes(selectedMcIds, checkedSubs);
+        refreshBothFolderSubCheckboxes(selectedMcIds);
       });
 
       document.getElementById('btn-u-mc-all')?.addEventListener('click', () => {
@@ -3440,15 +3496,15 @@
         const selectedMcIds = getSelectedModalMainCompIds();
         updateMainCompSelectionSummary();
         renderUserModalCalendarList(document.getElementById('u-username')?.value || '', selectedMcIds);
-        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
-        renderUserScopeSubCheckboxes(selectedMcIds, checkedSubs);
+        refreshBothFolderSubCheckboxes(selectedMcIds);
       });
 
       document.getElementById('btn-u-mc-none')?.addEventListener('click', () => {
         document.querySelectorAll('.u-main-comp-chk').forEach(el => { el.checked = false; });
         updateMainCompSelectionSummary();
         renderUserModalCalendarList(document.getElementById('u-username')?.value || '', []);
-        renderUserScopeSubCheckboxes([], []);
+        renderFolderSubCheckboxes('buyer', [], []);
+        renderFolderSubCheckboxes('photo', [], []);
       });
 
       document.getElementById('btn-u-mc-add-custom')?.addEventListener('click', () => {
@@ -3464,8 +3520,7 @@
         if (!curIds.includes(found.id)) curIds.push(found.id);
         renderUserMainCompCheckboxes(curIds);
         renderUserModalCalendarList(document.getElementById('u-username')?.value || '', curIds);
-        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
-        renderUserScopeSubCheckboxes(curIds, checkedSubs);
+        refreshBothFolderSubCheckboxes(curIds);
         inp.value = '';
       });
 
@@ -4506,38 +4561,119 @@
         const valid = ['deploy', 'buyer', 'photo'];
         if (Array.isArray(rawTabs)) {
           const clean = Array.from(new Set(rawTabs.map(x => String(x || '').trim().toLowerCase()).filter(x => valid.includes(x))));
-          return clean.length ? clean : ['deploy', 'buyer'];
+          return clean.length ? clean : ['deploy', 'buyer', 'photo'];
         }
-        if (scopeMode === 'sub_only') return ['deploy', 'buyer'];
         return hideDeploy ? ['buyer', 'photo'] : ['deploy', 'buyer', 'photo'];
+      }
+
+      function normalizeFolderPolicyObj(rawFolder, fallbackVisible, fallbackRole, fallbackSubs, fallbackExts, fallbackKws) {
+        const f = (rawFolder && typeof rawFolder === 'object') ? rawFolder : {};
+        const visible = (typeof f.visible === 'boolean') ? f.visible : Boolean(fallbackVisible);
+        const role = (String(f.role || fallbackRole || 'editor').trim().toLowerCase() === 'viewer') ? 'viewer' : 'editor';
+        const subCompanies = Array.isArray(f.subCompanies) ? f.subCompanies.map(x => String(x || '').trim()).filter(Boolean) : (Array.isArray(fallbackSubs) ? fallbackSubs.slice() : []);
+        const allowedExts = Array.isArray(f.allowedExts)
+          ? f.allowedExts.map(x => String(x || '').trim().replace(/^\./, '').toLowerCase()).filter(Boolean)
+          : (Array.isArray(fallbackExts) ? fallbackExts.slice() : []);
+        const nameKeywords = Array.isArray(f.nameKeywords)
+          ? f.nameKeywords.map(x => String(x || '').trim()).filter(Boolean)
+          : (Array.isArray(fallbackKws) ? fallbackKws.slice() : []);
+        // 하위기업을 1개도 선택하지 않으면 무조건 주기업 하위 전체 허용(all)
+        const scopeMode = subCompanies.length > 0 ? 'sub_only' : 'all';
+        return { visible, role, scopeMode, subCompanies, allowedExts, nameKeywords };
       }
 
       function getUserAccessScope(email) {
         const k = String(email || '').trim().toLowerCase();
         const raw = (state.userAccessScopes && state.userAccessScopes[k]) || null;
-        const scopeMode = raw && raw.scopeMode === 'sub_only' ? 'sub_only' : 'all';
-        const role = raw && raw.role === 'viewer' ? 'viewer' : 'editor';
-        const hideDeploy = Boolean(raw && raw.hideDeploy);
-        const visibleTabs = normalizeVisibleTabsList(raw && raw.visibleTabs, scopeMode, hideDeploy);
-        const allowedExts = raw && Array.isArray(raw.allowedExts) ? raw.allowedExts.slice() : [];
-        const nameKeywords = raw && Array.isArray(raw.nameKeywords) ? raw.nameKeywords.slice() : [];
-        const hasCustomTabs = visibleTabs.length < 3;
-        const hasCustomRule = scopeMode === 'sub_only' || role === 'viewer' || hideDeploy || hasCustomTabs || allowedExts.length > 0 || nameKeywords.length > 0;
+        const legacyRole = raw && raw.role === 'viewer' ? 'viewer' : 'editor';
+        const legacyHideDeploy = Boolean(raw && raw.hideDeploy);
+        const legacyScopeMode = raw && raw.scopeMode === 'sub_only' ? 'sub_only' : 'all';
+        const legacySubs = raw && Array.isArray(raw.subCompanies) ? raw.subCompanies.map(x => String(x || '').trim()).filter(Boolean) : [];
+        const legacyExts = raw && Array.isArray(raw.allowedExts) ? raw.allowedExts.map(x => String(x || '').trim().replace(/^\./, '').toLowerCase()).filter(Boolean) : [];
+        const legacyKws = raw && Array.isArray(raw.nameKeywords) ? raw.nameKeywords.map(x => String(x || '').trim()).filter(Boolean) : [];
+        const legacyTabs = normalizeVisibleTabsList(raw && raw.visibleTabs, legacyScopeMode, legacyHideDeploy);
+
+        const deployVisible = (raw && raw.deploy && typeof raw.deploy.visible === 'boolean') ? raw.deploy.visible : legacyTabs.includes('deploy');
+        const buyer = normalizeFolderPolicyObj(
+          raw && raw.buyer,
+          legacyTabs.includes('buyer'),
+          legacyRole,
+          legacyScopeMode === 'sub_only' ? legacySubs : [],
+          legacyExts,
+          legacyKws
+        );
+        const photo = normalizeFolderPolicyObj(
+          raw && raw.photo,
+          legacyTabs.includes('photo'),
+          legacyRole,
+          legacyScopeMode === 'sub_only' ? legacySubs : [],
+          legacyExts,
+          legacyKws
+        );
+
+        const hasCustomRule = !deployVisible || !buyer.visible || !photo.visible
+          || buyer.role === 'viewer' || photo.role === 'viewer'
+          || buyer.subCompanies.length > 0 || photo.subCompanies.length > 0
+          || buyer.allowedExts.length > 0 || photo.allowedExts.length > 0
+          || buyer.nameKeywords.length > 0 || photo.nameKeywords.length > 0;
         const enabled = (raw && typeof raw.enabled === 'boolean') ? raw.enabled : hasCustomRule;
+
+        const defaultBuyer = { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] };
+        const defaultPhoto = { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] };
+        const effDeploy = { visible: enabled ? deployVisible : true, role: 'viewer' };
+        const effBuyer = enabled ? buyer : defaultBuyer;
+        const effPhoto = enabled ? photo : defaultPhoto;
+
+        const visibleTabs = [];
+        if (effDeploy.visible) visibleTabs.push('deploy');
+        if (effBuyer.visible) visibleTabs.push('buyer');
+        if (effPhoto.visible) visibleTabs.push('photo');
+        const finalTabs = visibleTabs.length ? visibleTabs : ['deploy', 'buyer', 'photo'];
+
         return {
           enabled,
-          scopeMode: enabled ? scopeMode : 'all',
-          subCompanies: enabled && raw && Array.isArray(raw.subCompanies) ? raw.subCompanies.slice() : [],
-          role: enabled ? role : 'editor',
-          visibleTabs: enabled ? visibleTabs : ['deploy', 'buyer', 'photo'],
-          hideDeploy: enabled ? !visibleTabs.includes('deploy') : false,
-          allowedExts: enabled ? allowedExts : [],
-          nameKeywords: enabled ? nameKeywords : [],
+          deploy: effDeploy,
+          buyer: effBuyer,
+          photo: effPhoto,
+          scopeMode: (effBuyer.subCompanies.length > 0 || effPhoto.subCompanies.length > 0) ? 'sub_only' : 'all',
+          subCompanies: Array.from(new Set([...effBuyer.subCompanies, ...effPhoto.subCompanies])),
+          role: (effBuyer.role === 'viewer' && effPhoto.role === 'viewer') ? 'viewer' : 'editor',
+          visibleTabs: finalTabs,
+          hideDeploy: !finalTabs.includes('deploy'),
+          allowedExts: effBuyer.allowedExts.slice(),
+          nameKeywords: effBuyer.nameKeywords.slice(),
         };
       }
 
-      function renderUserScopeSubCheckboxes(mcIdsOrId, selectedSubs) {
-        const box = document.getElementById('u-scope-subs-list');
+      let tempBuyerCustomSubs = [];
+      let tempPhotoCustomSubs = [];
+
+      function updateFolderSubsBadge(folderKey) {
+        const badge = document.getElementById(`u-${folderKey}-subs-badge`);
+        if (!badge) return;
+        const cnt = document.querySelectorAll(`.u-${folderKey}-sub-chk:checked`).length;
+        if (cnt === 0) {
+          badge.textContent = '🟢 전체 허용 (신규 하위기업 자동 표시)';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
+        } else {
+          badge.textContent = `🔒 ${cnt}개 하위기업만 격리`;
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold';
+        }
+      }
+
+      function syncFolderPolicyVisibilityUI() {
+        const bv = document.getElementById('u-buyer-visible')?.checked !== false;
+        const pv = document.getElementById('u-photo-visible')?.checked !== false;
+        const bBody = document.getElementById('u-buyer-policy-body');
+        const pBody = document.getElementById('u-photo-policy-body');
+        if (bBody) bBody.classList.toggle('opacity-45', !bv);
+        if (bBody) bBody.classList.toggle('pointer-events-none', !bv);
+        if (pBody) pBody.classList.toggle('opacity-45', !pv);
+        if (pBody) pBody.classList.toggle('pointer-events-none', !pv);
+      }
+
+      function renderFolderSubCheckboxes(folderKey, mcIdsOrId, selectedSubs) {
+        const box = document.getElementById(`u-${folderKey}-subs-list`);
         if (!box) return;
         const mcIds = Array.isArray(mcIdsOrId) ? mcIdsOrId : (mcIdsOrId ? [mcIdsOrId] : []);
         const baseSubs = [];
@@ -4547,22 +4683,27 @@
             mc.subCompanies.forEach(s => { if (s) baseSubs.push(s); });
           }
         });
-        const allSubs = Array.from(new Set([...baseSubs, ...tempUserCustomSubs, ...(selectedSubs || [])])).filter(Boolean);
+        const customArr = folderKey === 'photo' ? tempPhotoCustomSubs : tempBuyerCustomSubs;
+        const allSubs = Array.from(new Set([...baseSubs, ...customArr, ...(selectedSubs || [])])).filter(Boolean);
         const selSet = new Set((selectedSubs || []).map(s => s.toLowerCase()));
         if (!allSubs.length) {
-          box.innerHTML = '<div class="col-span-full text-slate-400 py-1">선택한 주기업에 등록된 하위기업이 없습니다. 아래에서 직접 입력해 추가하세요.</div>';
+          box.innerHTML = '<div class="col-span-full text-slate-400 py-1">선택한 주기업에 등록된 하위기업이 없습니다. 미선택 시 신규 추가 하위기업까지 모두 자동 허용됩니다.</div>';
+          updateFolderSubsBadge(folderKey);
           return;
         }
+        const hoverCls = folderKey === 'photo' ? 'hover:bg-amber-100/60' : 'hover:bg-blue-100/60';
         box.innerHTML = allSubs.map(sub => {
           const chk = selSet.has(sub.toLowerCase()) ? 'checked' : '';
-          return `<label class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-emerald-50 cursor-pointer"><input type="checkbox" class="u-scope-sub-chk rounded" value="${escapeHtml(sub)}" ${chk} /><span class="truncate">${escapeHtml(sub)}</span></label>`;
+          return `<label class="flex items-center gap-1.5 px-2 py-1 rounded ${hoverCls} cursor-pointer"><input type="checkbox" class="u-${folderKey}-sub-chk rounded" value="${escapeHtml(sub)}" ${chk} /><span class="truncate">${escapeHtml(sub)}</span></label>`;
         }).join('');
+        updateFolderSubsBadge(folderKey);
       }
 
       function populateUserScopeModalUI(email, mcIdsOrId) {
-        tempUserCustomSubs = [];
+        tempBuyerCustomSubs = [];
+        tempPhotoCustomSubs = [];
         const key = String(email || '').trim().toLowerCase();
-        const sc = key ? getUserAccessScope(key) : { enabled: false, scopeMode: 'all', subCompanies: [], role: 'editor', visibleTabs: ['deploy', 'buyer'], hideDeploy: false, allowedExts: [], nameKeywords: [] };
+        const sc = key ? getUserAccessScope(key) : getUserAccessScope('');
         const hasMatrixOverride = key && state.userCalendarMatrix && state.userCalendarMatrix[key] && Object.keys(state.userCalendarMatrix[key]).length > 0;
         const hasCalRoleOverride = key && state.userCalendarRoles && state.userCalendarRoles[key] && state.userCalendarRoles[key] !== 'writer';
         const advEnabled = Boolean(sc.enabled || hasMatrixOverride || hasCalRoleOverride);
@@ -4571,24 +4712,30 @@
         if (advChk) advChk.checked = advEnabled;
         syncAdvancedToggleUI();
 
-        const modeEl = document.getElementById('u-scope-mode');
-        const roleEl = document.getElementById('u-portal-role');
-        const extsEl = document.getElementById('u-allowed-exts');
-        const kwEl = document.getElementById('u-name-keywords');
-        const tabDeployEl = document.getElementById('u-tab-deploy');
-        const tabBuyerEl = document.getElementById('u-tab-buyer');
-        const tabPhotoEl = document.getElementById('u-tab-photo');
-        const uiTabs = sc.enabled ? (sc.visibleTabs || ['deploy', 'buyer']) : ['deploy', 'buyer'];
-        if (modeEl) modeEl.value = sc.scopeMode;
-        if (roleEl) roleEl.value = sc.role;
-        if (extsEl) extsEl.value = (sc.allowedExts || []).join(', ');
-        if (kwEl) kwEl.value = (sc.nameKeywords || []).join(', ');
-        if (tabDeployEl) tabDeployEl.checked = uiTabs.includes('deploy');
-        if (tabBuyerEl) tabBuyerEl.checked = uiTabs.includes('buyer');
-        if (tabPhotoEl) tabPhotoEl.checked = uiTabs.includes('photo');
-        const wrap = document.getElementById('u-scope-subs-wrap');
-        if (wrap) wrap.classList.toggle('hidden', sc.scopeMode !== 'sub_only');
-        renderUserScopeSubCheckboxes(mcIdsOrId, sc.subCompanies);
+        const deployVis = document.getElementById('u-deploy-visible');
+        if (deployVis) deployVis.checked = sc.deploy ? sc.deploy.visible !== false : true;
+
+        const buyerVis = document.getElementById('u-buyer-visible');
+        const buyerRole = document.getElementById('u-buyer-role');
+        const buyerExts = document.getElementById('u-buyer-exts');
+        const buyerKws = document.getElementById('u-buyer-keywords');
+        if (buyerVis) buyerVis.checked = sc.buyer ? sc.buyer.visible !== false : true;
+        if (buyerRole) buyerRole.value = (sc.buyer && sc.buyer.role === 'viewer') ? 'viewer' : 'editor';
+        if (buyerExts) buyerExts.value = (sc.buyer && sc.buyer.allowedExts ? sc.buyer.allowedExts : []).join(', ');
+        if (buyerKws) buyerKws.value = (sc.buyer && sc.buyer.nameKeywords ? sc.buyer.nameKeywords : []).join(', ');
+
+        const photoVis = document.getElementById('u-photo-visible');
+        const photoRole = document.getElementById('u-photo-role');
+        const photoExts = document.getElementById('u-photo-exts');
+        const photoKws = document.getElementById('u-photo-keywords');
+        if (photoVis) photoVis.checked = sc.photo ? sc.photo.visible !== false : true;
+        if (photoRole) photoRole.value = (sc.photo && sc.photo.role === 'viewer') ? 'viewer' : 'editor';
+        if (photoExts) photoExts.value = (sc.photo && sc.photo.allowedExts ? sc.photo.allowedExts : []).join(', ');
+        if (photoKws) photoKws.value = (sc.photo && sc.photo.nameKeywords ? sc.photo.nameKeywords : []).join(', ');
+
+        renderFolderSubCheckboxes('buyer', mcIdsOrId, (sc.buyer && sc.buyer.subCompanies) || []);
+        renderFolderSubCheckboxes('photo', mcIdsOrId, (sc.photo && sc.photo.subCompanies) || []);
+        syncFolderPolicyVisibilityUI();
       }
 
       function saveUserScopeFromModal(username, prevUsername) {
@@ -4600,52 +4747,120 @@
         }
         const enabled = Boolean(document.getElementById('u-advanced-enabled')?.checked);
         if (!enabled) {
-          state.userAccessScopes[key] = { enabled: false, scopeMode: 'all', subCompanies: [], role: 'editor', visibleTabs: ['deploy', 'buyer', 'photo'], hideDeploy: false, allowedExts: [], nameKeywords: [] };
+          state.userAccessScopes[key] = {
+            enabled: false,
+            deploy: { visible: true, role: 'viewer' },
+            buyer: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
+            photo: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
+            scopeMode: 'all',
+            subCompanies: [],
+            role: 'editor',
+            visibleTabs: ['deploy', 'buyer', 'photo'],
+            hideDeploy: false,
+            allowedExts: [],
+            nameKeywords: [],
+          };
           return;
         }
-        const scopeMode = document.getElementById('u-scope-mode')?.value === 'sub_only' ? 'sub_only' : 'all';
-        const role = document.getElementById('u-portal-role')?.value === 'viewer' ? 'viewer' : 'editor';
-        const subCompanies = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value.trim()).filter(Boolean);
-        const allowedExts = parseCommaList(document.getElementById('u-allowed-exts')?.value).map(x => x.replace(/^\./, '').toLowerCase());
-        const nameKeywords = parseCommaList(document.getElementById('u-name-keywords')?.value);
+        const deployVisible = document.getElementById('u-deploy-visible')?.checked !== false;
+
+        const buyerVisible = document.getElementById('u-buyer-visible')?.checked !== false;
+        const buyerRole = document.getElementById('u-buyer-role')?.value === 'viewer' ? 'viewer' : 'editor';
+        const buyerSubs = Array.from(document.querySelectorAll('.u-buyer-sub-chk:checked')).map(el => el.value.trim()).filter(Boolean);
+        const buyerExts = parseCommaList(document.getElementById('u-buyer-exts')?.value).map(x => x.replace(/^\./, '').toLowerCase());
+        const buyerKws = parseCommaList(document.getElementById('u-buyer-keywords')?.value);
+        const buyerObj = {
+          visible: buyerVisible,
+          role: buyerRole,
+          scopeMode: buyerSubs.length > 0 ? 'sub_only' : 'all',
+          subCompanies: buyerSubs,
+          allowedExts: buyerExts,
+          nameKeywords: buyerKws,
+        };
+
+        const photoVisible = document.getElementById('u-photo-visible')?.checked !== false;
+        const photoRole = document.getElementById('u-photo-role')?.value === 'viewer' ? 'viewer' : 'editor';
+        const photoSubs = Array.from(document.querySelectorAll('.u-photo-sub-chk:checked')).map(el => el.value.trim()).filter(Boolean);
+        const photoExts = parseCommaList(document.getElementById('u-photo-exts')?.value).map(x => x.replace(/^\./, '').toLowerCase());
+        const photoKws = parseCommaList(document.getElementById('u-photo-keywords')?.value);
+        const photoObj = {
+          visible: photoVisible,
+          role: photoRole,
+          scopeMode: photoSubs.length > 0 ? 'sub_only' : 'all',
+          subCompanies: photoSubs,
+          allowedExts: photoExts,
+          nameKeywords: photoKws,
+        };
+
         const visibleTabs = [];
-        if (document.getElementById('u-tab-deploy')?.checked) visibleTabs.push('deploy');
-        if (document.getElementById('u-tab-buyer')?.checked) visibleTabs.push('buyer');
-        if (document.getElementById('u-tab-photo')?.checked) visibleTabs.push('photo');
-        const finalTabs = visibleTabs.length ? visibleTabs : ['deploy', 'buyer'];
-        const hideDeploy = !finalTabs.includes('deploy');
-        state.userAccessScopes[key] = { enabled: true, scopeMode, subCompanies, role, visibleTabs: finalTabs, hideDeploy, allowedExts, nameKeywords };
+        if (deployVisible) visibleTabs.push('deploy');
+        if (buyerVisible) visibleTabs.push('buyer');
+        if (photoVisible) visibleTabs.push('photo');
+        const finalTabs = visibleTabs.length ? visibleTabs : ['deploy', 'buyer', 'photo'];
+
+        state.userAccessScopes[key] = {
+          enabled: true,
+          deploy: { visible: deployVisible, role: 'viewer' },
+          buyer: buyerObj,
+          photo: photoObj,
+          // 구버전 호환 요약 필드
+          scopeMode: (buyerSubs.length > 0 || photoSubs.length > 0) ? 'sub_only' : 'all',
+          subCompanies: Array.from(new Set([...buyerSubs, ...photoSubs])),
+          role: (buyerRole === 'viewer' && photoRole === 'viewer') ? 'viewer' : 'editor',
+          visibleTabs: finalTabs,
+          hideDeploy: !finalTabs.includes('deploy'),
+          allowedExts: buyerExts,
+          nameKeywords: buyerKws,
+        };
       }
 
-      document.getElementById('u-scope-mode')?.addEventListener('change', (e) => {
-        const isSub = e.target.value === 'sub_only';
-        document.getElementById('u-scope-subs-wrap')?.classList.toggle('hidden', !isSub);
-        if (isSub && !document.getElementById('u-id').value) {
-          const calSel = document.getElementById('u-calendar-role');
-          if (calSel && calSel.value === 'writer') calSel.value = 'none';
-          const td = document.getElementById('u-tab-deploy');
-          const tb = document.getElementById('u-tab-buyer');
-          const tp = document.getElementById('u-tab-photo');
-          if (td) td.checked = true;
-          if (tb) tb.checked = true;
-          if (tp) tp.checked = false;
-        }
+      document.getElementById('u-buyer-visible')?.addEventListener('change', syncFolderPolicyVisibilityUI);
+      document.getElementById('u-photo-visible')?.addEventListener('change', syncFolderPolicyVisibilityUI);
+
+      document.getElementById('u-buyer-subs-list')?.addEventListener('change', (e) => {
+        if (e.target.classList.contains('u-buyer-sub-chk')) updateFolderSubsBadge('buyer');
       });
-      document.getElementById('btn-u-subs-all')?.addEventListener('click', () => {
-        document.querySelectorAll('.u-scope-sub-chk').forEach(el => { el.checked = true; });
+      document.getElementById('u-photo-subs-list')?.addEventListener('change', (e) => {
+        if (e.target.classList.contains('u-photo-sub-chk')) updateFolderSubsBadge('photo');
       });
-      document.getElementById('btn-u-subs-none')?.addEventListener('click', () => {
-        document.querySelectorAll('.u-scope-sub-chk').forEach(el => { el.checked = false; });
+
+      document.getElementById('btn-u-buyer-subs-clear')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-buyer-sub-chk').forEach(el => { el.checked = false; });
+        updateFolderSubsBadge('buyer');
       });
-      document.getElementById('btn-u-sub-add-custom')?.addEventListener('click', () => {
-        const inp = document.getElementById('u-scope-sub-custom');
+      document.getElementById('btn-u-photo-subs-clear')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-photo-sub-chk').forEach(el => { el.checked = false; });
+        updateFolderSubsBadge('photo');
+      });
+
+      document.getElementById('btn-u-buyer-sub-add')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-buyer-sub-custom');
         const val = (inp?.value || '').trim();
         if (!val) return;
-        const checked = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
-        tempUserCustomSubs.push(val);
+        const checked = Array.from(document.querySelectorAll('.u-buyer-sub-chk:checked')).map(el => el.value);
+        tempBuyerCustomSubs.push(val);
         checked.push(val);
-        renderUserScopeSubCheckboxes(getSelectedModalMainCompIds(), checked);
+        renderFolderSubCheckboxes('buyer', getSelectedModalMainCompIds(), checked);
         inp.value = '';
+      });
+      document.getElementById('btn-u-photo-sub-add')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-photo-sub-custom');
+        const val = (inp?.value || '').trim();
+        if (!val) return;
+        const checked = Array.from(document.querySelectorAll('.u-photo-sub-chk:checked')).map(el => el.value);
+        tempPhotoCustomSubs.push(val);
+        checked.push(val);
+        renderFolderSubCheckboxes('photo', getSelectedModalMainCompIds(), checked);
+        inp.value = '';
+      });
+
+      document.getElementById('btn-u-photo-exts-media')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-photo-exts');
+        if (inp) inp.value = 'jpg, jpeg, png, heic, webp, mov, mp4, dng';
+      });
+      document.getElementById('btn-u-photo-exts-clear')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-photo-exts');
+        if (inp) inp.value = '';
       });
 
       // ── Admin Google Accounts Management (v4.6.1) ──

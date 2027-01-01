@@ -1,7 +1,7 @@
 {
-  "version": "4.6.5",
-  "latest_version": "4.6.5",
-  "build_date": "2027-01-01",
-  "updated_at": "2027-01-01 20:30:00",
-  "release_notes": "v4.6.5 Windows(.exe) + Android(.apk) 동시 자동 빌드 및 G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server 자동 저장 파이프라인 완성"
+  "version": "4.6.6",
+  "latest_version": "4.6.6",
+  "build_date": "2027-01-02",
+  "updated_at": "2027-01-02 01:45:00",
+  "release_notes": "v4.6.6 폴더별(배포폴더 다운로드전용 · 주기업공유폴더 · 사진공유폴더) 독립 권한·하위기업 격리·확장자 통제 UI/GAS 반영 및 하위기업 미선택 시 신규 하위기업 포함 전체 자동 허용"
 }

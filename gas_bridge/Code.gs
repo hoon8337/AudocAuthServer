@@ -10,7 +10,7 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.6.5";
+const APP_VERSION = "4.6.6";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
@@ -948,6 +948,27 @@ function normalizeStringList_(raw) {
   return out;
 }
 
+function normalizeFolderScopeItem_(rawFolder, fallbackVisible, fallbackRole, fallbackSubs, fallbackExts, fallbackKws) {
+  const f = (rawFolder && typeof rawFolder === "object") ? rawFolder : {};
+  const visible = (typeof f.visible === "boolean") ? f.visible : Boolean(fallbackVisible);
+  const role = (String(f.role || fallbackRole || "editor").trim().toLowerCase() === "viewer") ? "viewer" : "editor";
+  const subCompanies = Array.isArray(f.subCompanies) ? normalizeStringList_(f.subCompanies) : normalizeStringList_(fallbackSubs);
+  const allowedExts = Array.isArray(f.allowedExts)
+    ? normalizeStringList_(f.allowedExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); })
+    : normalizeStringList_(fallbackExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); });
+  const nameKeywords = Array.isArray(f.nameKeywords) ? normalizeStringList_(f.nameKeywords) : normalizeStringList_(fallbackKws);
+  // 하위기업 미선택 시 항상 주기업 하위 전체(신규 하위기업 포함) 허용
+  const scopeMode = subCompanies.length > 0 ? "sub_only" : "all";
+  return {
+    visible: visible,
+    role: role,
+    scopeMode: scopeMode,
+    subCompanies: subCompanies,
+    allowedExts: allowedExts,
+    nameKeywords: nameKeywords,
+  };
+}
+
 function normalizeUserAccessScopes_(rawScopes) {
   const out = {};
   if (!rawScopes || typeof rawScopes !== "object") return out;
@@ -955,37 +976,73 @@ function normalizeUserAccessScopes_(rawScopes) {
     const cleanEmail = String(emailKey || "").trim().toLowerCase();
     const item = rawScopes[emailKey];
     if (!cleanEmail || !item || typeof item !== "object") return;
-    const scopeMode = (String(item.scopeMode || "all").trim().toLowerCase() === "sub_only") ? "sub_only" : "all";
-    const role = (String(item.role || "editor").trim().toLowerCase() === "viewer") ? "viewer" : "editor";
-    const subCompanies = normalizeStringList_(item.subCompanies);
-    const allowedExts = normalizeStringList_(item.allowedExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); });
-    const nameKeywords = normalizeStringList_(item.nameKeywords);
-    const hideDeploy = Boolean(item.hideDeploy);
+    const legacyScopeMode = (String(item.scopeMode || "all").trim().toLowerCase() === "sub_only") ? "sub_only" : "all";
+    const legacyRole = (String(item.role || "editor").trim().toLowerCase() === "viewer") ? "viewer" : "editor";
+    const legacySubs = normalizeStringList_(item.subCompanies);
+    const legacyExts = normalizeStringList_(item.allowedExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); });
+    const legacyKws = normalizeStringList_(item.nameKeywords);
+    const legacyHideDeploy = Boolean(item.hideDeploy);
     const validTabs = ["deploy", "buyer", "photo"];
-    let visibleTabs;
+    let legacyTabs;
     if (Array.isArray(item.visibleTabs)) {
-      visibleTabs = [];
+      legacyTabs = [];
       item.visibleTabs.forEach(function (t) {
         const k = String(t || "").trim().toLowerCase();
-        if (validTabs.indexOf(k) !== -1 && visibleTabs.indexOf(k) === -1) visibleTabs.push(k);
+        if (validTabs.indexOf(k) !== -1 && legacyTabs.indexOf(k) === -1) legacyTabs.push(k);
       });
-      if (visibleTabs.length === 0) visibleTabs = ["deploy", "buyer"];
-    } else if (scopeMode === "sub_only") {
-      visibleTabs = ["deploy", "buyer"];
+      if (legacyTabs.length === 0) legacyTabs = ["deploy", "buyer", "photo"];
     } else {
-      visibleTabs = hideDeploy ? ["buyer", "photo"] : ["deploy", "buyer", "photo"];
+      legacyTabs = legacyHideDeploy ? ["buyer", "photo"] : ["deploy", "buyer", "photo"];
     }
-    const hasCustomRule = scopeMode === "sub_only" || role === "viewer" || hideDeploy || visibleTabs.length < 3 || allowedExts.length > 0 || nameKeywords.length > 0;
+
+    const deployVisible = (item.deploy && typeof item.deploy.visible === "boolean") ? item.deploy.visible : (legacyTabs.indexOf("deploy") !== -1);
+    const buyer = normalizeFolderScopeItem_(
+      item.buyer,
+      legacyTabs.indexOf("buyer") !== -1,
+      legacyRole,
+      legacyScopeMode === "sub_only" ? legacySubs : [],
+      legacyExts,
+      legacyKws
+    );
+    const photo = normalizeFolderScopeItem_(
+      item.photo,
+      legacyTabs.indexOf("photo") !== -1,
+      legacyRole,
+      legacyScopeMode === "sub_only" ? legacySubs : [],
+      legacyExts,
+      legacyKws
+    );
+
+    const hasCustomRule = !deployVisible || !buyer.visible || !photo.visible
+      || buyer.role === "viewer" || photo.role === "viewer"
+      || buyer.subCompanies.length > 0 || photo.subCompanies.length > 0
+      || buyer.allowedExts.length > 0 || photo.allowedExts.length > 0
+      || buyer.nameKeywords.length > 0 || photo.nameKeywords.length > 0;
     const enabled = (typeof item.enabled === "boolean") ? item.enabled : hasCustomRule;
+
+    const effDeploy = { visible: enabled ? deployVisible : true, role: "viewer" };
+    const effBuyer = enabled ? buyer : { visible: true, role: "editor", scopeMode: "all", subCompanies: [], allowedExts: [], nameKeywords: [] };
+    const effPhoto = enabled ? photo : { visible: true, role: "editor", scopeMode: "all", subCompanies: [], allowedExts: [], nameKeywords: [] };
+
+    const visibleTabs = [];
+    if (effDeploy.visible) visibleTabs.push("deploy");
+    if (effBuyer.visible) visibleTabs.push("buyer");
+    if (effPhoto.visible) visibleTabs.push("photo");
+    if (visibleTabs.length === 0) visibleTabs.push("deploy", "buyer", "photo");
+
+    const mergedSubs = normalizeStringList_(effBuyer.subCompanies.concat(effPhoto.subCompanies));
     out[cleanEmail] = {
       enabled: enabled,
-      scopeMode: enabled ? scopeMode : "all",
-      subCompanies: enabled ? subCompanies : [],
-      role: enabled ? role : "editor",
-      visibleTabs: enabled ? visibleTabs : ["deploy", "buyer", "photo"],
-      hideDeploy: enabled ? (visibleTabs.indexOf("deploy") === -1) : false,
-      allowedExts: enabled ? allowedExts : [],
-      nameKeywords: enabled ? nameKeywords : [],
+      deploy: effDeploy,
+      buyer: effBuyer,
+      photo: effPhoto,
+      scopeMode: mergedSubs.length > 0 ? "sub_only" : "all",
+      subCompanies: mergedSubs,
+      role: (effBuyer.role === "viewer" && effPhoto.role === "viewer") ? "viewer" : "editor",
+      visibleTabs: visibleTabs,
+      hideDeploy: visibleTabs.indexOf("deploy") === -1,
+      allowedExts: effBuyer.allowedExts,
+      nameKeywords: effBuyer.nameKeywords,
     };
   });
   return out;
