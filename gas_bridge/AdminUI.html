@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <title>오독인증서버 — AuDoc 통합 인증·기업 관리 콘솔</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,7 +39,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.3.0</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.6.1</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -57,6 +58,10 @@
         </button>
         <button data-tab="companies" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors">
           <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i><span>주기업 · 하위기업</span>
+        </button>
+        <button data-tab="clientlinks" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <i data-lucide="link-2" class="w-4 h-4 shrink-0"></i><span>고객사 결과서 링크</span>
+          <span id="badge-clientlinks-count" class="ml-auto text-[11px] bg-emerald-600/30 text-emerald-200 px-2 py-0.5 rounded-full">0</span>
         </button>
         <button data-tab="activity" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors">
           <i data-lucide="activity" class="w-4 h-4 shrink-0"></i><span>활동 관리</span>
@@ -101,7 +106,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.3.0</span>
+            <span id="header-app-version">v4.6.1</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -136,7 +141,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.3.0</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.6.1</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -328,8 +333,9 @@
               </div>
               <select id="filter-user-type" class="min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">전체 계정 유형</option>
-                <option value="audoc_pc">오독 PC (ID/PW)</option>
-                <option value="portal_email">포탈·캠프로 (이메일)</option>
+                <option value="portal">오독포탈</option>
+                <option value="campro">캠프로</option>
+                <option value="audoc_server">오독Server</option>
               </select>
               <select id="filter-user-group" class="min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">전체 그룹</option>
@@ -638,6 +644,29 @@
 
         <!-- TAB 5: CSV SYNC & INTEGRATION -->
         <section id="tab-sync" class="tab-panel hidden space-y-4 animate-fade-up">
+          <!-- Admin Google Accounts Card (v4.6.1) -->
+          <div class="bg-white rounded-2xl border border-indigo-200 p-5 shadow-sm space-y-3.5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><i data-lucide="user-cog" class="w-4 h-4"></i></span>
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">오독인증서버 직접 관리 구글 계정</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">추가된 구글 계정은 오독인증서버(웹 콘솔 · 모바일 앱)에 직접 접속하여 사용자·권한을 관리할 수 있습니다.</p>
+                  </div>
+                </div>
+              </div>
+              <span id="admin-current-user-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">접속 계정 확인 중</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="input-new-admin-email" type="email" placeholder="관리자로 추가할 구글 이메일 입력 (예: manager@gmail.com)" class="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <button type="button" id="btn-add-admin-email" class="min-h-[42px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 shadow-sm">
+                <i data-lucide="user-plus" class="w-4 h-4"></i><span>관리자 구글 계정 추가</span>
+              </button>
+            </div>
+            <div id="admin-accounts-list" class="flex flex-wrap gap-2 pt-1"></div>
+          </div>
+
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Import / Export Card -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
@@ -649,7 +678,7 @@
               <div id="csv-dropzone" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70">
                 <i data-lucide="file-up" class="w-8 h-8 text-blue-600 mx-auto mb-2"></i>
                 <p class="text-sm font-semibold text-slate-800">여기를 탭하거나 password.csv 파일을 드래그하세요</p>
-                <p class="text-xs text-slate-500 mt-1">오독 PC 계정 + 포탈/캠프로 이메일(@) + 주기업·하위기업 자동 인식</p>
+                <p class="text-xs text-slate-500 mt-1">오독Server 계정 + 오독포탈/캠프로 이메일(@) + 주기업·하위기업 자동 인식</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -691,7 +720,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold text-slate-900">실시간 password.csv 미리보기 (14컬럼 규격)</h3>
-                <p class="text-xs text-slate-500">이메일(@) 계정의 2열은 주기업명으로, 오독 PC 계정의 2열은 비밀번호 해시로 자동 매핑됩니다.</p>
+                <p class="text-xs text-slate-500">이메일(@) 계정의 2열은 주기업명으로, 오독Server 계정의 2열은 비밀번호 해시로 자동 매핑됩니다.</p>
               </div>
               <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
                 <input type="checkbox" id="toggle-mask-pw" checked class="rounded border-slate-300" />
@@ -724,6 +753,28 @@
           </div>
         </section>
 
+        <!-- TAB: CLIENT REPORT LINKS -->
+        <section id="tab-clientlinks" class="tab-panel hidden space-y-4 animate-fade-up">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">고객사(하위기업) 전용 로고 결과서 홈페이지 링크</h3>
+                <p class="text-xs text-slate-500 mt-0.5">하위기업 1~여러 개를 선택하고 PDF·유지보수결과서 한글 등 허용 파일만 제한해 PC·모바일 전용 다운로드 링크를 즉시 발급합니다.</p>
+              </div>
+              <button id="btn-new-client-link" type="button" class="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i><span>새 고객사 링크 발급</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="cl-search" type="text" placeholder="주기업, 하위기업, 제목, 키워드 검색..." class="flex-1 min-w-[200px] min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              <select id="cl-filter-main" class="min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm">
+                <option value="">전체 주기업</option>
+              </select>
+            </div>
+            <div id="client-links-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+        </section>
+
         <!-- TAB 6: AUDIT LOGS -->
         <section id="tab-logs" class="tab-panel hidden space-y-4 animate-fade-up">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
@@ -752,6 +803,9 @@
     <button data-tab="companies" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[11px] font-medium gap-0.5">
       <i data-lucide="building-2" class="w-5 h-5"></i><span>기업</span>
     </button>
+    <button data-tab="clientlinks" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
+      <i data-lucide="link-2" class="w-4 h-4"></i><span>고객링크</span>
+    </button>
     <button data-tab="activity" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
       <i data-lucide="activity" class="w-4 h-4"></i><span>활동</span>
     </button>
@@ -778,17 +832,45 @@
             <input id="u-username" type="text" required placeholder="예: hong123 또는 user@gmail.com" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">계정 유형</label>
-            <select id="u-type" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-              <option value="audoc_pc">오독 PC 계정 (ID / PW)</option>
-              <option value="portal_email">오독포탈 · 캠프로 (이메일 → 주기업)</option>
-            </select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">소속 그룹</label>
+            <select id="u-group" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white"></select>
+          </div>
+        </div>
+
+        <!-- 계정 유형 다중 선택 (1개 이상) -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-bold text-slate-800">계정 유형 (1개 이상 복수 선택 가능) *</label>
+            <span class="text-[10px] text-slate-500">필요한 서비스만 다중 선택</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50/60 cursor-pointer transition-colors">
+              <input type="checkbox" id="u-type-portal" class="u-type-chk rounded text-indigo-600 focus:ring-indigo-500" value="portal" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-indigo-900">오독포탈</div>
+                <div class="text-[10px] text-slate-500">공유폴더 웹/모바일</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-sky-200 bg-white hover:bg-sky-50/60 cursor-pointer transition-colors">
+              <input type="checkbox" id="u-type-campro" class="u-type-chk rounded text-sky-600 focus:ring-sky-500" value="campro" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-sky-900">캠프로</div>
+                <div class="text-[10px] text-slate-500">현장촬영·사진전송</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-blue-200 bg-white hover:bg-blue-50/60 cursor-pointer transition-colors">
+              <input type="checkbox" id="u-type-server" class="u-type-chk rounded text-blue-600 focus:ring-blue-500" value="audoc_server" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-blue-900">오독Server</div>
+                <div class="text-[10px] text-slate-500">PC 서버·문서생성</div>
+              </div>
+            </label>
           </div>
         </div>
 
         <div id="u-pw-section" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">비밀번호 (수정 시 비워두면 유지)</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">비밀번호 (오독Server용 · 수정 시 비우면 유지)</label>
             <input id="u-password" type="password" placeholder="새 비밀번호 입력" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div class="flex items-end pb-2">
@@ -799,36 +881,152 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">소속 그룹</label>
-            <select id="u-group" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white"></select>
+        <!-- 소속 주기업 다중 선택 (1개 이상) -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label class="text-xs font-bold text-slate-800">소속 주기업 (1개 이상 복수 선택 가능)</label>
+              <span id="u-main-comps-count" class="ml-1.5 text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">0개 선택</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-u-mc-all" class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-semibold hover:bg-blue-200">전체선택</button>
+              <button type="button" id="btn-u-mc-none" class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold hover:bg-slate-300">해제</button>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">소속 주기업</label>
-            <select id="u-main-comp" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white"></select>
+          <div id="u-main-comps-list" class="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-white rounded-lg border border-slate-200 p-2 text-xs"></div>
+          <div class="flex gap-1.5">
+            <input id="u-main-comp-custom" type="text" placeholder="목록에 없는 주기업명 직접 추가" class="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs" />
+            <button type="button" id="btn-u-mc-add-custom" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shrink-0">주기업 추가</button>
           </div>
         </div>
 
-        <div id="u-calendar-sync-hint" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-3 text-xs text-indigo-900 space-y-2.5">
-          <div class="flex items-start gap-2">
-            <i data-lucide="calendar-check-2" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
-            <div>
-              <strong class="font-bold">주기업 구글 캘린더 계정별 권한 설정</strong> — 이 이메일 계정에 부여할 주기업 캘린더 권한 단계를 직접 지정할 수 있습니다. (계정 정지·삭제 또는 주기업 변경 시 기존 권한 자동 회수)
+        <!-- 소속 주기업 기본값 자동 연동 안내 카드 -->
+        <div id="u-default-policy-card" class="hidden rounded-xl bg-blue-50/80 border border-blue-200 px-3.5 py-3 text-xs text-blue-950 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 font-bold">
+              <i data-lucide="sparkles" class="w-4 h-4 text-blue-600 shrink-0"></i>
+              <span>소속 주기업 기본값 자동 적용</span>
             </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">기본 모드</span>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-0.5">
-            <label for="u-calendar-role" class="text-[11px] font-bold text-indigo-950 shrink-0">캘린더 권한 단계</label>
-            <select id="u-calendar-role" class="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-slate-800 text-xs font-semibold">
-              <option value="writer">편집 가능 (writer · 일정 추가·수정·삭제)</option>
-              <option value="reader">보기 전용 (reader · 일정 열람만 가능)</option>
-              <option value="none">권한 없음 (none · 캘린더 공유 제외)</option>
-            </select>
+          <div id="u-default-policy-desc" class="text-[11px] text-blue-900/90 leading-relaxed"></div>
+        </div>
+
+        <!-- 세부적 설정 (관리자 선택 작동 토글) -->
+        <div id="u-advanced-toggle-box" class="hidden rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <label class="flex items-center justify-between gap-3 px-3.5 py-3 bg-slate-50 hover:bg-slate-100/80 cursor-pointer select-none transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input id="u-advanced-enabled" type="checkbox" class="w-4 h-4 rounded border-slate-400 text-emerald-600 focus:ring-emerald-500" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900">세부적 설정 작동 <span class="font-normal text-slate-500">(관리자 선택 시에만 격리 정책 적용)</span></div>
+                <div class="text-[11px] text-slate-500">끄면 소속 주기업의 캠프로·오독포탈·캘린더 기본값을 그대로 사용합니다. 켜면 특정 하위기업 격리·파일 제한·개별 캘린더 권한을 세밀하게 지정합니다.</div>
+              </div>
+            </div>
+            <span id="u-advanced-status-badge" class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">기본값 사용</span>
+          </label>
+
+          <div id="u-advanced-panel" class="hidden p-3.5 space-y-3 border-t border-slate-200 bg-white">
+            <div id="u-scope-section" class="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-3 text-xs text-emerald-950 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+                  <strong class="font-bold">특정 하위기업에 대한 권한 · 파일 격리 정책</strong>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">관리자 선택 작동</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="u-scope-mode" class="block text-[11px] font-bold text-emerald-900 mb-1">접근 폴더 범위</label>
+                  <select id="u-scope-mode" class="w-full min-h-[36px] px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-800 text-xs font-semibold">
+                    <option value="all">주기업 전체 (모든 하위기업 포함)</option>
+                    <option value="sub_only">특정 하위기업만 (1~N개 격리)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="u-portal-role" class="block text-[11px] font-bold text-emerald-900 mb-1">포탈 폴더 권한</label>
+                  <select id="u-portal-role" class="w-full min-h-[36px] px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-800 text-xs font-semibold">
+                    <option value="editor">편집 가능 (업로드·수정·삭제)</option>
+                    <option value="viewer">보기전용 (열람·다운로드만)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="u-scope-subs-wrap" class="hidden space-y-1.5 bg-white/90 rounded-lg border border-emerald-200 p-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold text-emerald-900">허용할 특정 하위기업 선택 (1개 이상)</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="btn-u-subs-all" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold hover:bg-emerald-200">전체선택</button>
+                    <button type="button" id="btn-u-subs-none" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold hover:bg-slate-200">해제</button>
+                  </div>
+                </div>
+                <div id="u-scope-subs-list" class="max-h-32 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px]"></div>
+                <div class="flex gap-1.5 pt-1">
+                  <input id="u-scope-sub-custom" type="text" placeholder="목록에 없는 하위기업명 직접 입력 후 추가" class="flex-1 min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-300 text-[11px]" />
+                  <button type="button" id="btn-u-sub-add-custom" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">추가</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="u-allowed-exts" class="block text-[11px] font-semibold text-emerald-900 mb-1">허용 확장자 (비우면 전체)</label>
+                  <input id="u-allowed-exts" type="text" placeholder="예: pdf 또는 pdf, hwp, hwpx" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-300 bg-white text-xs" />
+                </div>
+                <div>
+                  <label for="u-name-keywords" class="block text-[11px] font-semibold text-emerald-900 mb-1">파일명 포함 키워드 (비우면 전체)</label>
+                  <input id="u-name-keywords" type="text" placeholder="예: 유지보수결과서, 성능점검결과서" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-300 bg-white text-xs" />
+                </div>
+              </div>
+              <div class="rounded-lg bg-white border border-emerald-200 p-2.5 space-y-1.5">
+                <div class="text-[11px] font-bold text-emerald-900">오독포탈 노출 폴더 탭 선택 <span class="font-normal text-emerald-700">(기본: 배포폴더 · 주기업 공유폴더)</span></div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-emerald-950">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input id="u-tab-deploy" type="checkbox" class="rounded border-emerald-400" checked />
+                    <span>📦 배포폴더</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input id="u-tab-buyer" type="checkbox" class="rounded border-emerald-400" checked />
+                    <span>🏢 주기업 공유폴더 <span class="text-emerald-700 font-normal">(선택된 하위기업)</span></span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input id="u-tab-photo" type="checkbox" class="rounded border-emerald-400" />
+                    <span>📸 사진공유폴더</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="u-calendar-sync-hint" class="rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-3 text-xs text-indigo-900 space-y-3">
+              <div class="flex items-start gap-2">
+                <i data-lucide="calendar-check-2" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
+                <div>
+                  <strong class="font-bold">구글 캘린더 세부 권한 지정 (다중 선택)</strong> — 소속 주기업 기본 편집권한 외에 특정 캘린더만 제한하거나 추가 캘린더 권한을 개별 지정합니다.
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-0.5">
+                <label for="u-calendar-role" class="text-[11px] font-bold text-indigo-950 shrink-0">소속 주기업 기본 권한</label>
+                <select id="u-calendar-role" class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-slate-800 text-xs font-semibold">
+                  <option value="writer">편집 가능 (writer · 일정 추가·수정·삭제)</option>
+                  <option value="reader">보기 전용 (reader · 일정 열람만 가능)</option>
+                  <option value="none">권한 없음 (none · 캘린더 공유 제외)</option>
+                </select>
+              </div>
+              <div class="pt-2 border-t border-indigo-200/80 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="text-[11px] font-bold text-indigo-950">구글 캘린더별 개별 권한 선택 (다중 선택)</span>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button type="button" id="btn-modal-refresh-cals" class="px-2 py-1 rounded-md border border-indigo-300 bg-white hover:bg-indigo-100 text-indigo-800 text-[11px] font-semibold">캘린더 새로고침</button>
+                    <button type="button" id="btn-modal-clear-cals" class="px-2 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">모두 권한없음</button>
+                    <button type="button" id="btn-modal-sync-user-cals" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">지금 이 계정 동기화</button>
+                  </div>
+                </div>
+                <div id="u-multi-calendar-list" class="max-h-52 overflow-y-auto divide-y divide-indigo-100 rounded-lg border border-indigo-200 bg-white">
+                  <div class="p-3 text-center text-[11px] text-slate-400">구글 캘린더 목록을 불러오는 중...</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
         <div id="u-quota-section" class="space-y-3 pt-2 border-t border-slate-100">
-          <p class="text-xs font-bold text-slate-700">오독 PC 사용 한도 (0 = 무제한)</p>
+          <p class="text-xs font-bold text-slate-700">오독Server 사용 한도 (0 = 무제한)</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] text-slate-600 mb-1">제한일수</label>
@@ -1017,7 +1215,7 @@
             <select id="act-app" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white">
               <option value="campro">오독캠프로</option>
               <option value="audoc_portal">오독포탈</option>
-              <option value="audoc_pc">오독 PC</option>
+              <option value="audoc_pc">오독Server</option>
               <option value="lotusbot">로터스봇</option>
             </select>
           </div>
@@ -1093,7 +1291,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.3.0</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.6.1</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1105,7 +1303,7 @@
 
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
           <div class="font-bold text-slate-800">최신 업데이트 내역</div>
-          <p id="upd-release-notes" class="text-slate-600 leading-relaxed">주기업 구글 캘린더 계정별 권한(편집/보기전용/권한없음) 개별 컨트롤 및 즉시 동기화 기능</p>
+          <p id="upd-release-notes" class="text-slate-600 leading-relaxed">사용자별 다중 구글 캘린더 권한(편집/보기전용/권한없음) 개별 선택 및 즉시 일괄 동기화 기능</p>
         </div>
 
         <div id="upd-extra-links" class="hidden flex flex-wrap gap-2 text-xs"></div>
@@ -1130,12 +1328,137 @@
     </div>
   </div>
 
+  <!-- MODAL: Client Report Portal Link -->
+  <div id="modal-client-link" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/60">
+        <div>
+          <h3 id="modal-cl-title" class="text-base font-bold text-slate-900">고객사 전용 결과서 링크 발급</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">PC·스마트폰에서 로고와 허용 결과서만 간편하게 확인·다운로드하는 전용 페이지가 자동 생성됩니다.</p>
+        </div>
+        <button type="button" data-close-modal="modal-client-link" class="w-9 h-9 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-client-link" class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="cl-token" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cl-main-comp" class="block text-xs font-bold text-slate-700 mb-1">주기업 선택 *</label>
+            <select id="cl-main-comp" required class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+          </div>
+          <div>
+            <label for="cl-pin" class="block text-xs font-bold text-slate-700 mb-1">간편 비밀번호 PIN (선택, 비우면 바로 열림)</label>
+            <input id="cl-pin" type="text" maxlength="16" placeholder="예: 1234 (비우면 비밀번호 없이 접속)" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-bold text-emerald-950">허용할 하위기업 선택 (1~여러 개) *</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-cl-subs-all" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-semibold">전체선택</button>
+              <button type="button" id="btn-cl-subs-none" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">전체해제</button>
+            </div>
+          </div>
+          <div id="cl-subs-list" class="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-white rounded-lg border border-emerald-200 p-2.5 text-xs"></div>
+          <div class="flex gap-2">
+            <input id="cl-sub-custom" type="text" placeholder="목록에 없는 하위기업 폴더명 직접 입력" class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            <button type="button" id="btn-cl-sub-add" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">추가</button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-blue-950">다운로드 허용 파일 제한 (서버 강제 필터)</span>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-cl-preset="pdf" class="px-2 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold hover:bg-red-200">PDF만</button>
+              <button type="button" data-cl-preset="hwp_maint" class="px-2 py-1 rounded-lg bg-blue-100 text-blue-700 text-[11px] font-bold hover:bg-blue-200">유지보수결과서 한글만</button>
+              <button type="button" data-cl-preset="pdf_hwp_report" class="px-2 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-[11px] font-bold hover:bg-indigo-200">PDF + 결과서 한글</button>
+              <button type="button" data-cl-preset="all" class="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-300">제한 없음</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3 text-xs pt-0.5">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="pdf" checked /><span>PDF (.pdf)</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="hwp" /><span>한글 (.hwp)</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="hwpx" /><span>한글 (.hwpx)</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="jpg" /><span>JPG</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="png" /><span>PNG</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="xlsx" /><span>엑셀 (.xlsx)</span></label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="cl-ext-chk rounded" value="docx" /><span>워드 (.docx)</span></label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="cl-keywords" class="block text-[11px] font-semibold text-blue-950 mb-1">파일명 필수 포함 키워드 (쉼표 구분, 비우면 전체)</label>
+              <input id="cl-keywords" type="text" placeholder="예: 유지보수결과서, 성능점검결과서" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs" />
+            </div>
+            <div>
+              <label for="cl-expires" class="block text-[11px] font-semibold text-blue-950 mb-1">링크 만료일 (선택, 비우면 무기한)</label>
+              <input id="cl-expires" type="date" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-blue-950 cursor-pointer">
+            <input id="cl-allow-photo" type="checkbox" class="rounded border-blue-400" />
+            <span>사진공유폴더(5.1.PHOTO)의 해당 하위기업 폴더도 함께 포함</span>
+          </label>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+          <span class="block text-xs font-bold text-slate-800">고객사 로고 · 홈페이지 표시 정보</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="cl-page-title" class="block text-[11px] font-semibold text-slate-600 mb-1">홈페이지 제목 (비우면 하위기업명 자동)</label>
+              <input id="cl-page-title" type="text" placeholder="예: ○○아파트 정보통신 점검 결과서" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+            <div>
+              <label for="cl-contact" class="block text-[11px] font-semibold text-slate-600 mb-1">하단 문의처 (선택)</label>
+              <input id="cl-contact" type="text" placeholder="예: (주)넷원시스템 · 031-000-0000" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+          </div>
+          <div>
+            <label for="cl-subtitle" class="block text-[11px] font-semibold text-slate-600 mb-1">안내 문구 (선택)</label>
+            <input id="cl-subtitle" type="text" placeholder="예: 정보통신설비 유지보수·성능점검 결과서 다운로드 센터입니다." class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <div>
+              <label for="cl-logo-mode" class="block text-[11px] font-semibold text-slate-600 mb-1">로고 방식</label>
+              <select id="cl-logo-mode" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                <option value="auto">폴더 내 로고 자동 감지</option>
+                <option value="data">로고 이미지 직접 업로드</option>
+                <option value="url">로고 이미지 URL 입력</option>
+              </select>
+            </div>
+            <div id="cl-logo-url-wrap" class="hidden sm:col-span-2">
+              <label for="cl-logo-url" class="block text-[11px] font-semibold text-slate-600 mb-1">로고 이미지 URL</label>
+              <input id="cl-logo-url" type="url" placeholder="https://..." class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+            <div id="cl-logo-file-wrap" class="hidden sm:col-span-2 flex items-center gap-2">
+              <input id="cl-logo-file" type="file" accept="image/*" class="text-xs flex-1" />
+              <img id="cl-logo-preview" src="" alt="" class="hidden h-9 max-w-[110px] object-contain rounded border border-slate-200 bg-white p-0.5" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input id="cl-active" type="checkbox" checked class="rounded" />
+            <span>링크 활성화</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal="modal-client-link" class="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-semibold">취소</button>
+            <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">저장 및 링크 발급</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast-box" class="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none flex flex-col gap-2"></div>
 
   <script>
     (function () {
-      const APP_VERSION = '4.3.0';
+      const APP_VERSION = '4.6.2';
       const APP_BUILD_DATE = '2027-01-01';
       const STORAGE_KEY = 'audoc_auth_server_state_v1';
       let latestUpdateInfo = null;
@@ -1227,6 +1550,13 @@
           ],
           companyCalendars: {},
           userCalendarRoles: {},
+          userCalendarMatrix: {},
+          adminEmails: [],
+          ownerEmail: '',
+          currentUserEmail: '',
+          staticAdminEmails: [],
+        userAccessScopes: {},
+        clientLinks: {},
           calendarSyncEnabled: true,
           calendarAutoCreate: false,
           googleCalendars: [],
@@ -1267,6 +1597,9 @@
               if (!Array.isArray(parsed.downloadLinks)) parsed.downloadLinks = def.downloadLinks;
               if (!parsed.companyCalendars || typeof parsed.companyCalendars !== 'object') parsed.companyCalendars = {};
               if (!parsed.userCalendarRoles || typeof parsed.userCalendarRoles !== 'object') parsed.userCalendarRoles = {};
+              if (!parsed.userCalendarMatrix || typeof parsed.userCalendarMatrix !== 'object') parsed.userCalendarMatrix = {};
+            if (!parsed.userAccessScopes || typeof parsed.userAccessScopes !== 'object') parsed.userAccessScopes = {};
+            if (!parsed.clientLinks || typeof parsed.clientLinks !== 'object') parsed.clientLinks = {};
               if (typeof parsed.calendarSyncEnabled !== 'boolean') parsed.calendarSyncEnabled = true;
               if (typeof parsed.calendarAutoCreate !== 'boolean') parsed.calendarAutoCreate = false;
               if (!Array.isArray(parsed.googleCalendars)) parsed.googleCalendars = [];
@@ -1405,16 +1738,68 @@
         return /^[0-9a-fA-F]{64}$/.test(s);
       }
 
+      function normalizeAccountTypesList(u) {
+        const valid = ['portal', 'campro', 'audoc_server'];
+        const out = [];
+        if (u && Array.isArray(u.account_types) && u.account_types.length > 0) {
+          u.account_types.forEach(t => {
+            const k = String(t || '').trim().toLowerCase();
+            const mapped = (k === 'audoc_pc' || k === 'server') ? 'audoc_server' : (k === 'audoc_portal' ? 'portal' : k);
+            if (valid.includes(mapped) && !out.includes(mapped)) out.push(mapped);
+          });
+        }
+        if (out.length === 0) {
+          const isEmail = (u && u.account_type === 'portal_email') || (u && String(u.username || '').includes('@'));
+          return isEmail ? ['portal', 'campro'] : ['audoc_server'];
+        }
+        return out;
+      }
+
+      function getUserMainCompanyIds(u) {
+        const ids = [];
+        if (u && Array.isArray(u.main_company_ids)) {
+          u.main_company_ids.forEach(id => {
+            const s = String(id || '').trim();
+            if (s && !ids.includes(s)) ids.push(s);
+          });
+        }
+        if (u && u.main_company_id) {
+          const s = String(u.main_company_id).trim();
+          if (s && !ids.includes(s)) ids.unshift(s);
+        }
+        return ids;
+      }
+
+      function getUserMainCompanyNames(u) {
+        return getUserMainCompanyIds(u).map(id => normalizeCompanyName(getMainCompanyName(id))).filter(Boolean);
+      }
+
+      function renderAccountTypeBadges(u) {
+        const types = normalizeAccountTypesList(u);
+        const cfg = {
+          portal: { label: '오독포탈', cls: 'bg-indigo-50 text-indigo-700 border border-indigo-200' },
+          campro: { label: '캠프로', cls: 'bg-sky-50 text-sky-700 border border-sky-200' },
+          audoc_server: { label: '오독Server', cls: 'bg-blue-50 text-blue-700 border border-blue-200' },
+        };
+        return types.map(t => {
+          const c = cfg[t] || { label: t, cls: 'bg-slate-100 text-slate-700' };
+          return `<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full ${c.cls}">${c.label}</span>`;
+        }).join(' ');
+      }
+
       function buildAuthMetaPayload() {
         const userMeta = {};
         for (const u of (state.users || [])) {
           const key = String(u.username || '').trim().toLowerCase();
           if (!key) continue;
-          const mcName = normalizeCompanyName(getMainCompanyName(u.main_company_id));
+          const acctTypes = normalizeAccountTypesList(u);
+          const mcNames = getUserMainCompanyNames(u);
           userMeta[key] = {
-            account_type: u.account_type || (key.includes('@') ? 'portal_email' : 'audoc_pc'),
+            account_type: (acctTypes.includes('portal') || acctTypes.includes('campro') || key.includes('@')) ? 'portal_email' : 'audoc_server',
+            account_types: acctTypes,
             group_id: u.group_id || '',
-            main_company_name: mcName,
+            main_company_name: mcNames[0] || '',
+            main_companies: mcNames,
           };
         }
         return {
@@ -1422,6 +1807,10 @@
           userMeta,
           companyCalendars: (state.companyCalendars && typeof state.companyCalendars === 'object') ? state.companyCalendars : {},
           userCalendarRoles: (state.userCalendarRoles && typeof state.userCalendarRoles === 'object') ? state.userCalendarRoles : {},
+          userCalendarMatrix: (state.userCalendarMatrix && typeof state.userCalendarMatrix === 'object') ? state.userCalendarMatrix : {},
+          userAccessScopes: (state.userAccessScopes && typeof state.userAccessScopes === 'object') ? state.userAccessScopes : {},
+          clientLinks: (state.clientLinks && typeof state.clientLinks === 'object') ? state.clientLinks : {},
+          adminEmails: Array.isArray(state.adminEmails) ? state.adminEmails : [],
           calendarSyncEnabled: state.calendarSyncEnabled !== false,
           calendarAutoCreate: Boolean(state.calendarAutoCreate),
         };
@@ -1500,6 +1889,9 @@
           if (metaObj && metaObj.userCalendarRoles && typeof metaObj.userCalendarRoles === 'object') {
             state.userCalendarRoles = { ...(state.userCalendarRoles || {}), ...metaObj.userCalendarRoles };
           }
+          if (metaObj && metaObj.userCalendarMatrix && typeof metaObj.userCalendarMatrix === 'object') {
+            state.userCalendarMatrix = { ...(state.userCalendarMatrix || {}), ...metaObj.userCalendarMatrix };
+          }
           if (metaObj && typeof metaObj.calendarSyncEnabled === 'boolean') {
             state.calendarSyncEnabled = metaObj.calendarSyncEnabled;
             const calChk = document.getElementById('toggle-gas-calsync');
@@ -1507,6 +1899,15 @@
           }
           if (metaObj && typeof metaObj.calendarAutoCreate === 'boolean') {
             state.calendarAutoCreate = metaObj.calendarAutoCreate;
+          }
+          if (metaObj && Array.isArray(metaObj.adminEmails)) {
+            state.adminEmails = metaObj.adminEmails.slice();
+          }
+          if (metaObj && metaObj.userAccessScopes && typeof metaObj.userAccessScopes === 'object') {
+            state.userAccessScopes = { ...(state.userAccessScopes || {}), ...metaObj.userAccessScopes };
+          }
+          if (metaObj && metaObj.clientLinks && typeof metaObj.clientLinks === 'object') {
+            state.clientLinks = { ...(state.clientLinks || {}), ...metaObj.clientLinks };
           }
           const userMetaMap = (metaObj && metaObj.userMeta && typeof metaObj.userMeta === 'object') ? metaObj.userMeta : {};
 
@@ -1624,13 +2025,29 @@
               gid = 'g_trial';
             }
 
+            const mcIdList = [];
+            if (mcId) mcIdList.push(mcId);
+            if (uMeta && Array.isArray(uMeta.main_companies)) {
+              uMeta.main_companies.forEach(cname => {
+                const cid = ensureMainComp(cname);
+                if (cid && !mcIdList.includes(cid)) mcIdList.push(cid);
+              });
+            }
+            let restoredTypes = [];
+            if (uMeta && Array.isArray(uMeta.account_types) && uMeta.account_types.length > 0) {
+              restoredTypes = uMeta.account_types.map(t => (t === 'audoc_pc' ? 'audoc_server' : t));
+            } else {
+              restoredTypes = isPortalType ? ['portal', 'campro'] : ['audoc_server'];
+            }
             importedUsers.push({
               id: 'u_csv_' + i + '_' + Date.now(),
               username: uid,
-              account_type: isPortalType ? 'portal_email' : 'audoc_pc',
+              account_type: isPortalType ? 'portal_email' : 'audoc_server',
+              account_types: restoredTypes,
               password_hash: isPortalType ? '' : col1,
               group_id: gid,
-              main_company_id: mcId,
+              main_company_id: mcIdList[0] || '',
+              main_company_ids: mcIdList,
               limit_days: limitDays,
               expiry_date: expiryDate,
               doc_limit: parseInt(r[4] || '0', 10) || 0,
@@ -1713,6 +2130,9 @@
                   state.mainCompanies = [];
                 }
                 if (typeof res.calendar_api_ready === 'boolean') state.calendarApiReady = res.calendar_api_ready;
+                if (res.owner_email) state.ownerEmail = res.owner_email;
+                if (res.current_user_email) state.currentUserEmail = res.current_user_email;
+                if (Array.isArray(res.static_admin_emails)) state.staticAdminEmails = res.static_admin_emails;
                 suppressGasAutoSave = true;
                 const cnt = importCsvText(res.csv_text, res.file_name || 'password.csv', hasDriveCompanies, res.meta || null) || 0;
                 suppressGasAutoSave = false;
@@ -1844,10 +2264,39 @@
         return '편집';
       }
 
+      function getUserCalendarMatrix(email) {
+        const key = String(email || '').trim().toLowerCase();
+        if (!key) return {};
+        const all = (state.userCalendarMatrix && typeof state.userCalendarMatrix === 'object') ? state.userCalendarMatrix : {};
+        return (all[key] && typeof all[key] === 'object') ? { ...all[key] } : {};
+      }
+
       function renderCalendarRoleBadge(user) {
         if (!user || !(user.username || '').includes('@')) return '';
         if (/정지|차단|해킹|lock|suspend/i.test(user.security_status || '')) {
           return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700">캘린더 회수</span>';
+        }
+        const matrix = getUserCalendarMatrix(user.username);
+        const matrixEntries = Object.entries(matrix);
+        if (matrixEntries.length > 0) {
+          let w = 0, r = 0;
+          matrixEntries.forEach(([, roleVal]) => {
+            const nr = normalizeCalendarRole(roleVal);
+            if (nr === 'writer') w++;
+            else if (nr === 'reader') r++;
+          });
+          const total = w + r;
+          if (total === 0) {
+            return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">캘린더 권한없음</span>';
+          }
+          if (total >= 2) {
+            const detail = [w ? `편집 ${w}` : '', r ? `보기 ${r}` : ''].filter(Boolean).join('·');
+            return `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">캘린더 ${total}개 (${detail})</span>`;
+          }
+          if (r === 1) {
+            return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">캘린더 보기전용</span>';
+          }
+          return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">캘린더 편집</span>';
         }
         const role = getUserCalendarRole(user.username);
         if (role === 'reader') {
@@ -1857,6 +2306,113 @@
           return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">캘린더 권한없음</span>';
         }
         return '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">캘린더 편집</span>';
+      }
+
+      function renderUserModalCalendarList(email, mainCompanyIdsOrId) {
+        const container = document.getElementById('u-multi-calendar-list');
+        if (!container) return;
+        const ownedCals = (Array.isArray(state.googleCalendars) ? state.googleCalendars : []).filter(c => !c.primary);
+        if (ownedCals.length === 0) {
+          container.innerHTML = '<div class="p-3 text-center text-[11px] text-slate-500">불러온 보조 구글 캘린더가 없습니다. 우측 상단 <b>캘린더 새로고침</b>을 눌러주세요.</div>';
+          return;
+        }
+        const key = String(email || '').trim().toLowerCase();
+        const savedMatrix = getUserCalendarMatrix(key);
+        const mcIds = Array.isArray(mainCompanyIdsOrId) ? mainCompanyIdsOrId : (mainCompanyIdsOrId ? [mainCompanyIdsOrId] : []);
+        const matchedCalIds = new Set();
+        mcIds.forEach(mcId => {
+          const compName = getMainCompanyName(mcId);
+          const m = compName ? findMatchedCalendarForCompany(compName) : null;
+          if (m && m.calendarId) matchedCalIds.add(m.calendarId);
+        });
+        const defaultCompRole = key ? getUserCalendarRole(key) : 'writer';
+
+        container.innerHTML = ownedCals.map(c => {
+          const isCompDefault = matchedCalIds.has(c.id);
+          let currentRole = 'none';
+          if (Object.prototype.hasOwnProperty.call(savedMatrix, c.id)) {
+            currentRole = normalizeCalendarRole(savedMatrix[c.id]);
+          } else if (isCompDefault) {
+            currentRole = defaultCompRole;
+          }
+          const badge = isCompDefault
+            ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">주기업 기본</span>'
+            : '';
+          return `
+            <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-indigo-50/40">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(c.summary)}">${escapeHtml(c.summary)}${badge}</div>
+              </div>
+              <select data-modal-cal-id="${escapeHtml(c.id)}" class="shrink-0 min-h-[30px] px-2 py-1 rounded-lg border border-indigo-200 bg-white text-slate-800 text-[11px] font-semibold">
+                <option value="writer" ${currentRole === 'writer' ? 'selected' : ''}>편집 (writer)</option>
+                <option value="reader" ${currentRole === 'reader' ? 'selected' : ''}>보기전용 (reader)</option>
+                <option value="none" ${currentRole === 'none' ? 'selected' : ''}>권한없음 (none)</option>
+              </select>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function collectUserModalCalendarMatrix() {
+        const container = document.getElementById('u-multi-calendar-list');
+        const map = {};
+        if (!container) return map;
+        container.querySelectorAll('select[data-modal-cal-id]').forEach(sel => {
+          const cid = sel.dataset.modalCalId;
+          if (!cid) return;
+          map[cid] = normalizeCalendarRole(sel.value);
+        });
+        return map;
+      }
+
+      function gasSyncSingleUserCalendarMatrixNow() {
+        const email = (document.getElementById('u-username')?.value || '').trim().toLowerCase();
+        if (!email || !email.includes('@')) {
+          showToast('이메일 형식(@ 포함) 계정을 먼저 입력해 주세요.', 'error');
+          return;
+        }
+        const matrixForUser = collectUserModalCalendarMatrix();
+        if (Object.keys(matrixForUser).length === 0) {
+          showToast('동기화할 캘린더 목록이 없습니다. 먼저 [캘린더 새로고침]을 눌러주세요.', 'info');
+          return;
+        }
+        if (!state.userCalendarMatrix || typeof state.userCalendarMatrix !== 'object') state.userCalendarMatrix = {};
+        state.userCalendarMatrix[email] = matrixForUser;
+        const calRoleEl = document.getElementById('u-calendar-role');
+        if (calRoleEl) {
+          if (!state.userCalendarRoles || typeof state.userCalendarRoles !== 'object') state.userCalendarRoles = {};
+          state.userCalendarRoles[email] = normalizeCalendarRole(calRoleEl.value);
+        }
+        saveState();
+        renderUsers();
+        if (!isGasEnv()) {
+          showToast('캘린더 권한 설정을 로컬에 저장했습니다. 실제 구글 캘린더 동기화는 GAS 웹앱에서 실행됩니다.', 'info');
+          return;
+        }
+        showToast(`${email} 다중 캘린더 권한 동기화 중...`, 'info');
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (!res || !res.ok) {
+              showToast((res && res.error) || '캘린더 동기화에 실패했습니다.', 'error');
+              return;
+            }
+            state.calendarApiReady = Boolean(res.api_ready);
+            const gCnt = (res.granted || []).length;
+            const rCnt = (res.revoked || []).length;
+            const okCnt = (res.already_ok || []).length;
+            const eCnt = (res.errors || []).length;
+            (res.granted || []).forEach(x => addLog('CALENDAR_GRANT', x.email, `캘린더(${x.calendar}) ${x.role === 'reader' ? '보기전용(reader)' : '편집(writer)'} 권한 부여`));
+            (res.revoked || []).forEach(x => addLog('CALENDAR_REVOKE', x.email, `캘린더(${x.calendar}) 권한 회수`));
+            (res.errors || []).forEach(x => addLog('CALENDAR_ERROR', x.email || email, x.error || '동기화 오류'));
+            saveState();
+            renderLogs();
+            renderUsers();
+            showToast(`${email} 캘린더 동기화 완료 — 부여 ${gCnt}건 · 회수 ${rCnt}건 · 유지 ${okCnt}건${eCnt ? ` · 오류 ${eCnt}건` : ''}`, eCnt > 0 ? 'error' : 'success');
+          })
+          .withFailureHandler((err) => {
+            showToast('캘린더 동기화 오류: ' + String(err), 'error');
+          })
+          .gasSyncUserCalendarMatrix(email, matrixForUser, buildAuthMetaPayload());
       }
 
       function findMatchedCalendarForCompany(compName) {
@@ -1886,6 +2442,10 @@
               state.calendarApiReady = Boolean(res.api_ready);
               saveState();
               renderCompanies();
+              const modalUser = document.getElementById('modal-user');
+              if (modalUser && !modalUser.classList.contains('hidden')) {
+                renderUserModalCalendarList(document.getElementById('u-username')?.value || '', getSelectedModalMainCompIds());
+              }
               if (showFeedback) {
                 showToast(`구글 캘린더 ${state.googleCalendars.length}개를 불러왔습니다.`, 'success');
               }
@@ -1971,6 +2531,7 @@
           users: ['사용자 관리', '계정 등록·수정·삭제, 권한 및 사용 한도 관리'],
           groups: ['그룹 · 정책 관리', '권한 그룹별 기본 정책 및 일괄 적용'],
           companies: ['주기업 · 하위기업 관리', '주기업 폴더 격리 및 소속 하위기업 계층 관리'],
+          clientlinks: ['고객사 결과서 링크', '하위기업 전용 로고 결과서 다운로드 홈페이지 자동 발급 · 파일 제한'],
           activity: ['활동 관리', '계정별 · 주기업별 사진 업로드, 파일 다운로드, 서류 생성 이력'],
           downloads: ['앱 다운로드 (PC · APK)', '모바일(Android APK) 및 PC용 프로그램 구분 다운로드'],
           sync: ['CSV 동기화 · 연동', 'password.csv 가져오기/내보내기 및 모바일·PC 운영'],
@@ -1994,6 +2555,7 @@
 
         if (tabName === 'dashboard') renderCharts();
         if (tabName === 'sync') renderCsvPreview();
+        if (tabName === 'clientlinks') renderClientLinks();
         saveState();
       }
 
@@ -2045,7 +2607,7 @@
         });
 
         const cLabels = state.mainCompanies.map(m => m.name);
-        const cUsers = state.mainCompanies.map(m => state.users.filter(u => u.main_company_id === m.id).length);
+        const cUsers = state.mainCompanies.map(m => state.users.filter(u => getUserMainCompanyIds(u).includes(m.id)).length);
         const cSubs = state.mainCompanies.map(m => (m.subCompanies || []).length);
 
         if (chartCompanies) chartCompanies.destroy();
@@ -2085,9 +2647,10 @@
         const statusF = document.getElementById('filter-user-status').value;
 
         const filtered = state.users.filter(u => {
-          const mcName = getMainCompanyName(u.main_company_id).toLowerCase();
-          if (q && !(u.username.toLowerCase().includes(q) || (u.memo || '').toLowerCase().includes(q) || mcName.includes(q))) return false;
-          if (typeF && u.account_type !== typeF) return false;
+          const mcNames = getUserMainCompanyNames(u).join(' ').toLowerCase();
+          const uTypes = normalizeAccountTypesList(u);
+          if (q && !(u.username.toLowerCase().includes(q) || (u.memo || '').toLowerCase().includes(q) || mcNames.includes(q))) return false;
+          if (typeF && !uTypes.includes(typeF)) return false;
           if (groupF && u.group_id !== groupF) return false;
           if (statusF && getUserStatus(u).code !== statusF) return false;
           return true;
@@ -2099,8 +2662,15 @@
         const tbody = document.getElementById('users-table-body');
         tbody.innerHTML = filtered.map(u => {
           const st = getUserStatus(u);
-          const mcName = getMainCompanyName(u.main_company_id) || '미지정';
-          const isEmail = u.account_type === 'portal_email';
+          const mcList = getUserMainCompanyNames(u);
+          const mcDisplay = mcList.length === 0 ? '미지정' : (mcList.length === 1 ? mcList[0] : `${mcList[0]} 외 ${mcList.length - 1}개`);
+          const uTypes = normalizeAccountTypesList(u);
+          const hasPortalOrCampro = uTypes.includes('portal') || uTypes.includes('campro') || (u.username || '').includes('@');
+          const hasServer = uTypes.includes('audoc_server');
+          const uScope = getUserAccessScope(u.username);
+          const scopeBadge = (hasPortalOrCampro && uScope.enabled)
+            ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">세부격리</span>'
+            : '';
           const checked = state.selectedUserIds.includes(u.id) ? 'checked' : '';
           const perms = [
             u.perm_admin ? '<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[10px] font-bold">관리자</span>' : '',
@@ -2109,8 +2679,8 @@
             u.perm_bookbinding ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-700 text-[10px] font-semibold">제본</span>' : ''
           ].filter(Boolean).join(' ');
 
-          const quotaText = isEmail
-            ? '<span class="text-xs text-slate-400">포탈·캠프로 전용</span>'
+          const quotaText = !hasServer
+            ? '<span class="text-xs text-slate-400">주기업 기본 연동</span>'
             : `<div class="text-xs space-y-0.5">
                  <div>기간: <b>${u.limit_days > 0 ? u.limit_days + '일' : '무제한'}</b> ${u.expiry_date ? `<span class="text-slate-400">(${u.expiry_date})</span>` : ''}</div>
                  <div>서류: <b>${u.doc_used}/${u.doc_limit || '∞'}</b> · 기업: <b>${u.comp_used}/${u.comp_limit || '∞'}</b></div>
@@ -2124,11 +2694,11 @@
                 ${u.memo ? `<div class="text-xs text-slate-500">${escapeHtml(u.memo)}</div>` : ''}
               </td>
               <td class="py-3 px-3">
-                <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isEmail ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${isEmail ? '포탈·캠프로' : '오독 PC'}</span>${isEmail ? renderCalendarRoleBadge(u) : ''}
+                <div class="flex flex-wrap items-center gap-1">${renderAccountTypeBadges(u)}${hasPortalOrCampro ? renderCalendarRoleBadge(u) : ''}${scopeBadge}</div>
                 <div class="text-xs text-slate-600 mt-1">${escapeHtml(getGroupName(u.group_id))}</div>
               </td>
               <td class="py-3 px-3">
-                <div class="text-xs font-bold text-slate-800">${escapeHtml(mcName)}</div>
+                <div class="text-xs font-bold text-slate-800" title="${escapeHtml(mcList.join(', '))}">${escapeHtml(mcDisplay)}</div>
                 ${u.sub_companies && u.sub_companies.length ? `<div class="text-[11px] text-slate-500 truncate max-w-[180px]" title="${escapeHtml(u.sub_companies.join(', '))}">하위: ${escapeHtml(u.sub_companies.slice(0, 2).join(', '))}${u.sub_companies.length > 2 ? ` 외 ${u.sub_companies.length - 2}` : ''}</div>` : ''}
               </td>
               <td class="py-3 px-3">${quotaText}</td>
@@ -2146,8 +2716,11 @@
         const mobBox = document.getElementById('users-mobile-list');
         mobBox.innerHTML = filtered.map(u => {
           const st = getUserStatus(u);
-          const isEmail = u.account_type === 'portal_email';
-          const mcName = getMainCompanyName(u.main_company_id) || '미지정';
+          const uTypes = normalizeAccountTypesList(u);
+          const hasServer = uTypes.includes('audoc_server');
+          const mcList = getUserMainCompanyNames(u);
+          const mcDisplay = mcList.length === 0 ? '미지정' : (mcList.length === 1 ? mcList[0] : `${mcList[0]} 외 ${mcList.length - 1}개`);
+          const uScope = getUserAccessScope(u.username);
           return `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
               <div class="flex items-start justify-between gap-2">
@@ -2156,12 +2729,13 @@
                     <span class="font-bold text-slate-900 text-sm break-all">${escapeHtml(u.username)}</span>
                     <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${st.cls}">${escapeHtml(st.label)}</span>
                   </div>
-                  <p class="text-xs text-slate-500 mt-0.5">${isEmail ? '포탈·캠프로' : '오독 PC'} · ${escapeHtml(getGroupName(u.group_id))} ${u.memo ? '· ' + escapeHtml(u.memo) : ''}</p>
+                  <div class="flex flex-wrap items-center gap-1 mt-1">${renderAccountTypeBadges(u)}${uScope.enabled ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">세부격리</span>' : ''}</div>
+                  <p class="text-xs text-slate-500 mt-1">${escapeHtml(getGroupName(u.group_id))} ${u.memo ? '· ' + escapeHtml(u.memo) : ''}</p>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5">
-                <div><span class="text-slate-400 block text-[10px]">소속 주기업</span><b class="text-slate-800">${escapeHtml(mcName)}</b></div>
-                <div><span class="text-slate-400 block text-[10px]">한도 / 기간</span><b class="text-slate-800">${isEmail ? '이메일 격리' : (u.limit_days > 0 ? u.limit_days + '일' : '무제한') + ` / 서류 ${u.doc_used}`}</b></div>
+                <div><span class="text-slate-400 block text-[10px]">소속 주기업</span><b class="text-slate-800">${escapeHtml(mcDisplay)}</b></div>
+                <div><span class="text-slate-400 block text-[10px]">한도 / 정책</span><b class="text-slate-800">${!hasServer ? (uScope.enabled ? '세부 격리 작동' : '주기업 기본값') : (u.limit_days > 0 ? u.limit_days + '일' : '무제한') + ` / 서류 ${u.doc_used}`}</b></div>
               </div>
               <div class="flex items-center gap-2 pt-1">
                 <button data-action="edit-user" data-id="${escapeHtml(u.id)}" class="flex-1 min-h-[40px] rounded-xl bg-blue-50 text-blue-700 text-xs font-bold">수정</button>
@@ -2217,7 +2791,7 @@
         const listEl = document.getElementById('main-companies-list');
         listEl.innerHTML = filtered.map(m => {
           const active = m.id === state.selectedMainCompanyId;
-          const uCnt = state.users.filter(u => u.main_company_id === m.id).length;
+          const uCnt = state.users.filter(u => getUserMainCompanyIds(u).includes(m.id)).length;
           const sCnt = (m.subCompanies || []).length;
           return `
             <button data-action="select-main-comp" data-id="${escapeHtml(m.id)}" class="w-full text-left p-3.5 rounded-xl border transition-all ${active ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500' : 'bg-white border-slate-200 hover:bg-slate-50'}">
@@ -2238,7 +2812,7 @@
           panel.innerHTML = '<p class="text-center text-sm text-slate-400 py-12">좌측에서 주기업을 선택하거나 새 주기업을 추가하세요.</p>';
           return;
         }
-        const linkedUsers = state.users.filter(u => u.main_company_id === sel.id);
+        const linkedUsers = state.users.filter(u => getUserMainCompanyIds(u).includes(sel.id));
         const subs = sel.subCompanies || [];
 
         panel.innerHTML = `
@@ -2335,7 +2909,7 @@
                 <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white">
                   <div class="min-w-0">
                     <span class="font-bold text-slate-900">${escapeHtml(u.username)}</span>
-                    <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${u.account_type === 'portal_email' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${u.account_type === 'portal_email' ? '포탈·캠프로' : '오독 PC'}</span>
+                    <span class="ml-1.5 inline-flex flex-wrap gap-1">${renderAccountTypeBadges(u)}</span>
                     ${renderCalendarRoleBadge(u)}
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
@@ -2385,7 +2959,7 @@
         doc_generate: { label: '서류 생성·제출', cls: 'bg-indigo-100 text-indigo-700' },
         login: { label: '로그인', cls: 'bg-slate-100 text-slate-700' }
       };
-      const APP_LABEL = { campro: '오독캠프로', audoc_portal: '오독포탈', audoc_pc: '오독 PC', lotusbot: '로터스봇' };
+      const APP_LABEL = { campro: '오독캠프로', audoc_portal: '오독포탈', audoc_pc: '오독Server', audoc_server: '오독Server', lotusbot: '로터스봇' };
 
       function syncActivityToGas() {
         if (!isGasEnv()) return;
@@ -2608,28 +3182,97 @@
         renderActivity();
         renderDownloads();
         renderCsvPreview();
+        renderAdminAccountsPanel();
         renderLogs();
         if (window.lucide) window.lucide.createIcons();
       }
 
-      // ── Modal Openers ──
+      // ── Modal Openers & Multi-Select Helpers (v4.6.1) ──
+      function getSelectedModalAccountTypes() {
+        return Array.from(document.querySelectorAll('.u-type-chk:checked')).map(el => el.value);
+      }
+
+      function setSelectedModalAccountTypes(types) {
+        const set = new Set((types || []).map(t => (t === 'audoc_pc' ? 'audoc_server' : t)));
+        document.querySelectorAll('.u-type-chk').forEach(el => {
+          el.checked = set.has(el.value);
+        });
+      }
+
+      function getSelectedModalMainCompIds() {
+        return Array.from(document.querySelectorAll('.u-main-comp-chk:checked')).map(el => el.value).filter(Boolean);
+      }
+
+      function renderUserMainCompCheckboxes(selectedIds) {
+        const box = document.getElementById('u-main-comps-list');
+        if (!box) return;
+        const selSet = new Set((selectedIds || []).map(String));
+        if (!state.mainCompanies || state.mainCompanies.length === 0) {
+          box.innerHTML = '<div class="col-span-full text-slate-400 py-2 text-center">등록된 주기업이 없습니다. 아래에서 주기업을 추가하세요.</div>';
+        } else {
+          box.innerHTML = state.mainCompanies.map(m => {
+            const chk = selSet.has(String(m.id)) ? 'checked' : '';
+            return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-transparent hover:border-blue-200 hover:bg-blue-50/50 cursor-pointer"><input type="checkbox" class="u-main-comp-chk rounded text-blue-600" value="${escapeHtml(m.id)}" ${chk} /><span class="truncate font-medium text-slate-800">${escapeHtml(m.name)}</span></label>`;
+          }).join('');
+        }
+        updateMainCompSelectionSummary();
+      }
+
+      function updateMainCompSelectionSummary() {
+        const ids = getSelectedModalMainCompIds();
+        const cntEl = document.getElementById('u-main-comps-count');
+        if (cntEl) cntEl.textContent = `${ids.length}개 선택`;
+        updateDefaultPolicySummary();
+      }
+
+      function updateDefaultPolicySummary() {
+        const descEl = document.getElementById('u-default-policy-desc');
+        if (!descEl) return;
+        const types = getSelectedModalAccountTypes();
+        const ids = getSelectedModalMainCompIds();
+        const names = ids.map(id => normalizeCompanyName(getMainCompanyName(id))).filter(Boolean);
+        const compText = names.length > 0 ? `<b>${escapeHtml(names.join(', '))}</b>` : '<span class="text-amber-700 font-semibold">미선택 (주기업을 1개 이상 선택하세요)</span>';
+        const items = [];
+        if (types.includes('portal')) items.push('• <b>오독포탈</b>: 선택 주기업 공유폴더 전체(모든 하위기업 포함) 편집 기본 허용');
+        if (types.includes('campro')) items.push('• <b>캠프로</b>: 선택 주기업 사진공유폴더(5.1.PHOTO) 기본 사용');
+        if (types.includes('portal') || types.includes('campro')) items.push('• <b>구글 캘린더</b>: 선택 주기업 캘린더 기본 편집(writer) 권한 자동 연동');
+        if (types.includes('audoc_server')) items.push('• <b>오독Server</b>: ID/비밀번호 및 아래 사용 한도 설정 적용');
+        descEl.innerHTML = `<div class="mb-1">적용 대상 주기업: ${compText}</div>${items.join('<br/>')}`;
+      }
+
+      function syncAdvancedToggleUI() {
+        const chk = document.getElementById('u-advanced-enabled');
+        const panel = document.getElementById('u-advanced-panel');
+        const badge = document.getElementById('u-advanced-status-badge');
+        const on = Boolean(chk && chk.checked);
+        if (panel) panel.classList.toggle('hidden', !on);
+        if (badge) {
+          badge.textContent = on ? '세부 격리 작동 중' : '기본값 사용';
+          badge.className = on
+            ? 'shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold'
+            : 'shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold';
+        }
+      }
+
       function openUserModal(userId = null) {
         const form = document.getElementById('form-user');
         form.reset();
         const uGroup = document.getElementById('u-group');
         uGroup.innerHTML = '<option value="">그룹 미지정</option>' + state.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
-        const uMain = document.getElementById('u-main-comp');
-        uMain.innerHTML = '<option value="">주기업 미지정</option>' + state.mainCompanies.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('');
+
+        let selectedMcIds = [];
+        let targetUsername = '';
 
         if (userId) {
           const u = state.users.find(x => x.id === userId);
           if (!u) return;
+          targetUsername = u.username || '';
           document.getElementById('modal-user-title').textContent = `사용자 수정 — ${u.username}`;
           document.getElementById('u-id').value = u.id;
           document.getElementById('u-username').value = u.username;
-          document.getElementById('u-type').value = u.account_type;
+          setSelectedModalAccountTypes(normalizeAccountTypesList(u));
           document.getElementById('u-group').value = u.group_id || '';
-          document.getElementById('u-main-comp').value = u.main_company_id || '';
+          selectedMcIds = getUserMainCompanyIds(u);
           document.getElementById('u-limit-days').value = u.limit_days || 0;
           document.getElementById('u-expiry-date').value = u.expiry_date || '';
           document.getElementById('u-doc-limit').value = u.doc_limit || 0;
@@ -2648,21 +3291,36 @@
         } else {
           document.getElementById('modal-user-title').textContent = '신규 사용자 등록';
           document.getElementById('u-id').value = '';
+          setSelectedModalAccountTypes(['portal', 'campro']);
           document.getElementById('u-group').value = state.groups[1]?.id || '';
-          document.getElementById('u-main-comp').value = state.mainCompanies[0]?.id || '';
+          selectedMcIds = state.mainCompanies[0]?.id ? [state.mainCompanies[0].id] : [];
           const calRoleSel = document.getElementById('u-calendar-role');
           if (calRoleSel) calRoleSel.value = 'writer';
         }
+
+        renderUserMainCompCheckboxes(selectedMcIds);
         syncUserModalTypeUI();
+        renderUserModalCalendarList(targetUsername, selectedMcIds);
+        populateUserScopeModalUI(targetUsername, selectedMcIds);
+        if (isGasEnv() && (!Array.isArray(state.googleCalendars) || state.googleCalendars.length === 0)) {
+          gasLoadGoogleCalendars(false);
+        }
         document.getElementById('modal-user').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
       }
 
       function syncUserModalTypeUI() {
-        const isEmail = document.getElementById('u-type').value === 'portal_email';
-        document.getElementById('u-pw-section').classList.toggle('hidden', isEmail);
-        document.getElementById('u-quota-section').classList.toggle('hidden', isEmail);
-        const calHint = document.getElementById('u-calendar-sync-hint');
-        if (calHint) calHint.classList.toggle('hidden', !isEmail);
+        const types = getSelectedModalAccountTypes();
+        const hasServer = types.includes('audoc_server');
+        const hasPortalOrCampro = types.includes('portal') || types.includes('campro');
+        document.getElementById('u-pw-section').classList.toggle('hidden', !hasServer);
+        document.getElementById('u-quota-section').classList.toggle('hidden', !hasServer);
+        const defCard = document.getElementById('u-default-policy-card');
+        if (defCard) defCard.classList.toggle('hidden', !hasPortalOrCampro && !hasServer);
+        const advBox = document.getElementById('u-advanced-toggle-box');
+        if (advBox) advBox.classList.toggle('hidden', !hasPortalOrCampro);
+        updateDefaultPolicySummary();
+        syncAdvancedToggleUI();
       }
 
       function openGroupModal(groupId = null) {
@@ -2713,12 +3371,87 @@
       });
 
       document.getElementById('u-username').addEventListener('input', (e) => {
-        if (e.target.value.includes('@')) {
-          document.getElementById('u-type').value = 'portal_email';
-          syncUserModalTypeUI();
+        const val = e.target.value || '';
+        const idVal = document.getElementById('u-id').value;
+        if (!idVal) {
+          if (val.includes('@')) {
+            const cur = getSelectedModalAccountTypes();
+            if (cur.length === 1 && cur[0] === 'audoc_server') {
+              setSelectedModalAccountTypes(['portal', 'campro']);
+              syncUserModalTypeUI();
+            }
+          }
         }
       });
-      document.getElementById('u-type').addEventListener('change', syncUserModalTypeUI);
+
+      document.querySelectorAll('.u-type-chk').forEach(chk => {
+        chk.addEventListener('change', () => {
+          syncUserModalTypeUI();
+          renderUserModalCalendarList(document.getElementById('u-username')?.value || '', getSelectedModalMainCompIds());
+        });
+      });
+
+      document.getElementById('u-main-comps-list')?.addEventListener('change', (e) => {
+        if (!e.target.classList.contains('u-main-comp-chk')) return;
+        const selectedMcIds = getSelectedModalMainCompIds();
+        updateMainCompSelectionSummary();
+        renderUserModalCalendarList(document.getElementById('u-username')?.value || '', selectedMcIds);
+        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
+        renderUserScopeSubCheckboxes(selectedMcIds, checkedSubs);
+      });
+
+      document.getElementById('btn-u-mc-all')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-main-comp-chk').forEach(el => { el.checked = true; });
+        const selectedMcIds = getSelectedModalMainCompIds();
+        updateMainCompSelectionSummary();
+        renderUserModalCalendarList(document.getElementById('u-username')?.value || '', selectedMcIds);
+        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
+        renderUserScopeSubCheckboxes(selectedMcIds, checkedSubs);
+      });
+
+      document.getElementById('btn-u-mc-none')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-main-comp-chk').forEach(el => { el.checked = false; });
+        updateMainCompSelectionSummary();
+        renderUserModalCalendarList(document.getElementById('u-username')?.value || '', []);
+        renderUserScopeSubCheckboxes([], []);
+      });
+
+      document.getElementById('btn-u-mc-add-custom')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-main-comp-custom');
+        const rawName = normalizeCompanyName(inp?.value || '');
+        if (!rawName) return;
+        let found = state.mainCompanies.find(m => normalizeCompanyName(m.name).toLowerCase() === rawName.toLowerCase());
+        if (!found) {
+          found = { id: 'mc_' + Date.now(), name: rawName, contact: '', memo: '직접 추가', subCompanies: [] };
+          state.mainCompanies.push(found);
+        }
+        const curIds = getSelectedModalMainCompIds();
+        if (!curIds.includes(found.id)) curIds.push(found.id);
+        renderUserMainCompCheckboxes(curIds);
+        renderUserModalCalendarList(document.getElementById('u-username')?.value || '', curIds);
+        const checkedSubs = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
+        renderUserScopeSubCheckboxes(curIds, checkedSubs);
+        inp.value = '';
+      });
+
+      document.getElementById('u-advanced-enabled')?.addEventListener('change', () => {
+        syncAdvancedToggleUI();
+      });
+
+      document.getElementById('btn-modal-refresh-cals')?.addEventListener('click', () => {
+        gasLoadGoogleCalendars(true);
+      });
+      document.getElementById('btn-modal-clear-cals')?.addEventListener('click', () => {
+        document.querySelectorAll('#u-multi-calendar-list select[data-modal-cal-id]').forEach(sel => {
+          sel.value = 'none';
+        });
+        const defSel = document.getElementById('u-calendar-role');
+        if (defSel) defSel.value = 'none';
+        showToast('모든 캘린더를 권한없음(none)으로 선택했습니다. 저장 또는 동기화를 눌러 반영하세요.', 'info');
+      });
+      document.getElementById('btn-modal-sync-user-cals')?.addEventListener('click', () => {
+        gasSyncSingleUserCalendarMatrixNow();
+      });
 
       document.getElementById('form-user').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -2728,14 +3461,24 @@
         const dup = state.users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.id !== id);
         if (dup) { showToast(`이미 존재하는 계정입니다: ${username}`, 'error'); return; }
 
-        const acctType = username.includes('@') ? 'portal_email' : document.getElementById('u-type').value;
+        const selectedTypes = getSelectedModalAccountTypes();
+        if (selectedTypes.length === 0) {
+          showToast('계정 유형(오독포탈·캠프로·오독Server)을 1개 이상 선택해 주세요.', 'error');
+          return;
+        }
+        const selectedMcIds = getSelectedModalMainCompIds();
+        const hasPortalOrCampro = selectedTypes.includes('portal') || selectedTypes.includes('campro');
+        const hasServer = selectedTypes.includes('audoc_server');
+        const isEmailAccount = username.includes('@') || (hasPortalOrCampro && !hasServer);
+        const acctType = isEmailAccount ? 'portal_email' : 'audoc_server';
+
         const rawPw = document.getElementById('u-password').value.trim();
         const doHash = document.getElementById('u-hash-pw').checked;
         const subs = document.getElementById('u-sub-comps').value.split(/[|,]+/).map(s => s.trim()).filter(Boolean);
 
         const existing = id ? state.users.find(x => x.id === id) : null;
         let pwHash = existing ? existing.password_hash : '';
-        if (acctType === 'portal_email') {
+        if (isEmailAccount && !hasServer) {
           pwHash = '';
         } else if (rawPw) {
           pwHash = doHash ? await hashPasswordPBKDF2(rawPw) : rawPw;
@@ -2745,9 +3488,11 @@
           id: id || ('u_' + Date.now()),
           username,
           account_type: acctType,
+          account_types: selectedTypes,
           password_hash: pwHash,
           group_id: document.getElementById('u-group').value,
-          main_company_id: document.getElementById('u-main-comp').value,
+          main_company_id: selectedMcIds[0] || '',
+          main_company_ids: selectedMcIds,
           limit_days: parseInt(document.getElementById('u-limit-days').value, 10) || 0,
           expiry_date: document.getElementById('u-expiry-date').value,
           doc_limit: parseInt(document.getElementById('u-doc-limit').value, 10) || 0,
@@ -2765,23 +3510,40 @@
           memo: document.getElementById('u-memo').value.trim()
         };
 
-        if (acctType === 'portal_email' && username.includes('@')) {
-          const calRoleEl = document.getElementById('u-calendar-role');
-          const pickedRole = normalizeCalendarRole(calRoleEl ? calRoleEl.value : 'writer');
+        const advancedOn = Boolean(document.getElementById('u-advanced-enabled')?.checked);
+        if (hasPortalOrCampro && username.includes('@')) {
           if (!state.userCalendarRoles || typeof state.userCalendarRoles !== 'object') state.userCalendarRoles = {};
+          if (!state.userCalendarMatrix || typeof state.userCalendarMatrix !== 'object') state.userCalendarMatrix = {};
           if (existing && existing.username && existing.username.toLowerCase() !== username.toLowerCase()) {
             delete state.userCalendarRoles[existing.username.toLowerCase()];
+            delete state.userCalendarMatrix[existing.username.toLowerCase()];
           }
-          state.userCalendarRoles[username.toLowerCase()] = pickedRole;
-          record.calendar_role = pickedRole;
+          if (advancedOn) {
+            const calRoleEl = document.getElementById('u-calendar-role');
+            const pickedRole = normalizeCalendarRole(calRoleEl ? calRoleEl.value : 'writer');
+            state.userCalendarRoles[username.toLowerCase()] = pickedRole;
+            const modalMatrix = collectUserModalCalendarMatrix();
+            if (Object.keys(modalMatrix).length > 0) {
+              state.userCalendarMatrix[username.toLowerCase()] = modalMatrix;
+            }
+            record.calendar_role = pickedRole;
+          } else {
+            // 기본 모드: 소속 주기업(1~N개)의 캘린더 기본값(writer) 자동 연동, 개별 매트릭스 오버라이드 해제
+            state.userCalendarRoles[username.toLowerCase()] = 'writer';
+            delete state.userCalendarMatrix[username.toLowerCase()];
+            record.calendar_role = 'writer';
+          }
+          saveUserScopeFromModal(username, existing ? existing.username : '');
         }
+        const typeNames = selectedTypes.map(t => t === 'portal' ? '오독포탈' : (t === 'campro' ? '캠프로' : '오독Server')).join('+');
+        const modeDesc = hasPortalOrCampro ? (advancedOn ? '세부격리' : '주기업기본값') : 'Server';
         if (existing) {
           Object.assign(existing, record);
-          addLog('USER_UPDATE', username, `상태=${record.security_status || '정상'}${acctType === 'portal_email' ? ` · 캘린더=${getCalendarRoleLabel(record.calendar_role)}` : ''}`); scheduleGasAutoSave();
+          addLog('USER_UPDATE', username, `유형=${typeNames} · 정책=${modeDesc} · 상태=${record.security_status || '정상'}`); scheduleGasAutoSave();
           showToast(`${username} 계정이 수정되었습니다.`, 'success');
         } else {
           state.users.push(record);
-          addLog('USER_CREATE', username, `유형=${acctType}${acctType === 'portal_email' ? ` · 캘린더=${getCalendarRoleLabel(record.calendar_role)}` : ''}`); scheduleGasAutoSave();
+          addLog('USER_CREATE', username, `유형=${typeNames} · 정책=${modeDesc}`); scheduleGasAutoSave();
           showToast(`${username} 계정이 등록되었습니다.`, 'success');
         }
         saveState();
@@ -3691,7 +4453,544 @@
             .gasGetAuthConfig();
         }
       }
+      // ── v4.6.1: Sub-company Access Scopes & Branded Client Report Links ──
+      const CLIENT_PORTAL_BASE_URL = 'https://hoon8337.github.io/AudocPortal/client.html';
+      let tempUserCustomSubs = [];
+      let tempClCustomSubs = [];
+      let tempClLogoData = '';
+
+      function parseCommaList(val) {
+        return String(val || '').split(/[,|\n]+/).map(s => s.trim()).filter(Boolean);
+      }
+
+      function getMainCompanyObjById(mcId) {
+        return (state.mainCompanies || []).find(m => m.id === mcId || m.name === mcId) || null;
+      }
+
+      function normalizeVisibleTabsList(rawTabs, scopeMode, hideDeploy) {
+        const valid = ['deploy', 'buyer', 'photo'];
+        if (Array.isArray(rawTabs)) {
+          const clean = Array.from(new Set(rawTabs.map(x => String(x || '').trim().toLowerCase()).filter(x => valid.includes(x))));
+          return clean.length ? clean : ['deploy', 'buyer'];
+        }
+        if (scopeMode === 'sub_only') return ['deploy', 'buyer'];
+        return hideDeploy ? ['buyer', 'photo'] : ['deploy', 'buyer', 'photo'];
+      }
+
+      function getUserAccessScope(email) {
+        const k = String(email || '').trim().toLowerCase();
+        const raw = (state.userAccessScopes && state.userAccessScopes[k]) || null;
+        const scopeMode = raw && raw.scopeMode === 'sub_only' ? 'sub_only' : 'all';
+        const role = raw && raw.role === 'viewer' ? 'viewer' : 'editor';
+        const hideDeploy = Boolean(raw && raw.hideDeploy);
+        const visibleTabs = normalizeVisibleTabsList(raw && raw.visibleTabs, scopeMode, hideDeploy);
+        const allowedExts = raw && Array.isArray(raw.allowedExts) ? raw.allowedExts.slice() : [];
+        const nameKeywords = raw && Array.isArray(raw.nameKeywords) ? raw.nameKeywords.slice() : [];
+        const hasCustomTabs = visibleTabs.length < 3;
+        const hasCustomRule = scopeMode === 'sub_only' || role === 'viewer' || hideDeploy || hasCustomTabs || allowedExts.length > 0 || nameKeywords.length > 0;
+        const enabled = (raw && typeof raw.enabled === 'boolean') ? raw.enabled : hasCustomRule;
+        return {
+          enabled,
+          scopeMode: enabled ? scopeMode : 'all',
+          subCompanies: enabled && raw && Array.isArray(raw.subCompanies) ? raw.subCompanies.slice() : [],
+          role: enabled ? role : 'editor',
+          visibleTabs: enabled ? visibleTabs : ['deploy', 'buyer', 'photo'],
+          hideDeploy: enabled ? !visibleTabs.includes('deploy') : false,
+          allowedExts: enabled ? allowedExts : [],
+          nameKeywords: enabled ? nameKeywords : [],
+        };
+      }
+
+      function renderUserScopeSubCheckboxes(mcIdsOrId, selectedSubs) {
+        const box = document.getElementById('u-scope-subs-list');
+        if (!box) return;
+        const mcIds = Array.isArray(mcIdsOrId) ? mcIdsOrId : (mcIdsOrId ? [mcIdsOrId] : []);
+        const baseSubs = [];
+        mcIds.forEach(mcId => {
+          const mc = getMainCompanyObjById(mcId);
+          if (mc && Array.isArray(mc.subCompanies)) {
+            mc.subCompanies.forEach(s => { if (s) baseSubs.push(s); });
+          }
+        });
+        const allSubs = Array.from(new Set([...baseSubs, ...tempUserCustomSubs, ...(selectedSubs || [])])).filter(Boolean);
+        const selSet = new Set((selectedSubs || []).map(s => s.toLowerCase()));
+        if (!allSubs.length) {
+          box.innerHTML = '<div class="col-span-full text-slate-400 py-1">선택한 주기업에 등록된 하위기업이 없습니다. 아래에서 직접 입력해 추가하세요.</div>';
+          return;
+        }
+        box.innerHTML = allSubs.map(sub => {
+          const chk = selSet.has(sub.toLowerCase()) ? 'checked' : '';
+          return `<label class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-emerald-50 cursor-pointer"><input type="checkbox" class="u-scope-sub-chk rounded" value="${escapeHtml(sub)}" ${chk} /><span class="truncate">${escapeHtml(sub)}</span></label>`;
+        }).join('');
+      }
+
+      function populateUserScopeModalUI(email, mcIdsOrId) {
+        tempUserCustomSubs = [];
+        const key = String(email || '').trim().toLowerCase();
+        const sc = key ? getUserAccessScope(key) : { enabled: false, scopeMode: 'all', subCompanies: [], role: 'editor', visibleTabs: ['deploy', 'buyer'], hideDeploy: false, allowedExts: [], nameKeywords: [] };
+        const hasMatrixOverride = key && state.userCalendarMatrix && state.userCalendarMatrix[key] && Object.keys(state.userCalendarMatrix[key]).length > 0;
+        const hasCalRoleOverride = key && state.userCalendarRoles && state.userCalendarRoles[key] && state.userCalendarRoles[key] !== 'writer';
+        const advEnabled = Boolean(sc.enabled || hasMatrixOverride || hasCalRoleOverride);
+
+        const advChk = document.getElementById('u-advanced-enabled');
+        if (advChk) advChk.checked = advEnabled;
+        syncAdvancedToggleUI();
+
+        const modeEl = document.getElementById('u-scope-mode');
+        const roleEl = document.getElementById('u-portal-role');
+        const extsEl = document.getElementById('u-allowed-exts');
+        const kwEl = document.getElementById('u-name-keywords');
+        const tabDeployEl = document.getElementById('u-tab-deploy');
+        const tabBuyerEl = document.getElementById('u-tab-buyer');
+        const tabPhotoEl = document.getElementById('u-tab-photo');
+        const uiTabs = sc.enabled ? (sc.visibleTabs || ['deploy', 'buyer']) : ['deploy', 'buyer'];
+        if (modeEl) modeEl.value = sc.scopeMode;
+        if (roleEl) roleEl.value = sc.role;
+        if (extsEl) extsEl.value = (sc.allowedExts || []).join(', ');
+        if (kwEl) kwEl.value = (sc.nameKeywords || []).join(', ');
+        if (tabDeployEl) tabDeployEl.checked = uiTabs.includes('deploy');
+        if (tabBuyerEl) tabBuyerEl.checked = uiTabs.includes('buyer');
+        if (tabPhotoEl) tabPhotoEl.checked = uiTabs.includes('photo');
+        const wrap = document.getElementById('u-scope-subs-wrap');
+        if (wrap) wrap.classList.toggle('hidden', sc.scopeMode !== 'sub_only');
+        renderUserScopeSubCheckboxes(mcIdsOrId, sc.subCompanies);
+      }
+
+      function saveUserScopeFromModal(username, prevUsername) {
+        const key = String(username || '').trim().toLowerCase();
+        if (!key) return;
+        if (!state.userAccessScopes || typeof state.userAccessScopes !== 'object') state.userAccessScopes = {};
+        if (prevUsername && prevUsername.toLowerCase() !== key) {
+          delete state.userAccessScopes[prevUsername.toLowerCase()];
+        }
+        const enabled = Boolean(document.getElementById('u-advanced-enabled')?.checked);
+        if (!enabled) {
+          state.userAccessScopes[key] = { enabled: false, scopeMode: 'all', subCompanies: [], role: 'editor', visibleTabs: ['deploy', 'buyer', 'photo'], hideDeploy: false, allowedExts: [], nameKeywords: [] };
+          return;
+        }
+        const scopeMode = document.getElementById('u-scope-mode')?.value === 'sub_only' ? 'sub_only' : 'all';
+        const role = document.getElementById('u-portal-role')?.value === 'viewer' ? 'viewer' : 'editor';
+        const subCompanies = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value.trim()).filter(Boolean);
+        const allowedExts = parseCommaList(document.getElementById('u-allowed-exts')?.value).map(x => x.replace(/^\./, '').toLowerCase());
+        const nameKeywords = parseCommaList(document.getElementById('u-name-keywords')?.value);
+        const visibleTabs = [];
+        if (document.getElementById('u-tab-deploy')?.checked) visibleTabs.push('deploy');
+        if (document.getElementById('u-tab-buyer')?.checked) visibleTabs.push('buyer');
+        if (document.getElementById('u-tab-photo')?.checked) visibleTabs.push('photo');
+        const finalTabs = visibleTabs.length ? visibleTabs : ['deploy', 'buyer'];
+        const hideDeploy = !finalTabs.includes('deploy');
+        state.userAccessScopes[key] = { enabled: true, scopeMode, subCompanies, role, visibleTabs: finalTabs, hideDeploy, allowedExts, nameKeywords };
+      }
+
+      document.getElementById('u-scope-mode')?.addEventListener('change', (e) => {
+        const isSub = e.target.value === 'sub_only';
+        document.getElementById('u-scope-subs-wrap')?.classList.toggle('hidden', !isSub);
+        if (isSub && !document.getElementById('u-id').value) {
+          const calSel = document.getElementById('u-calendar-role');
+          if (calSel && calSel.value === 'writer') calSel.value = 'none';
+          const td = document.getElementById('u-tab-deploy');
+          const tb = document.getElementById('u-tab-buyer');
+          const tp = document.getElementById('u-tab-photo');
+          if (td) td.checked = true;
+          if (tb) tb.checked = true;
+          if (tp) tp.checked = false;
+        }
+      });
+      document.getElementById('btn-u-subs-all')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-scope-sub-chk').forEach(el => { el.checked = true; });
+      });
+      document.getElementById('btn-u-subs-none')?.addEventListener('click', () => {
+        document.querySelectorAll('.u-scope-sub-chk').forEach(el => { el.checked = false; });
+      });
+      document.getElementById('btn-u-sub-add-custom')?.addEventListener('click', () => {
+        const inp = document.getElementById('u-scope-sub-custom');
+        const val = (inp?.value || '').trim();
+        if (!val) return;
+        const checked = Array.from(document.querySelectorAll('.u-scope-sub-chk:checked')).map(el => el.value);
+        tempUserCustomSubs.push(val);
+        checked.push(val);
+        renderUserScopeSubCheckboxes(getSelectedModalMainCompIds(), checked);
+        inp.value = '';
+      });
+
+      // ── Admin Google Accounts Management (v4.6.1) ──
+      function renderAdminAccountsPanel() {
+        const listEl = document.getElementById('admin-accounts-list');
+        const curBadge = document.getElementById('admin-current-user-badge');
+        if (curBadge) {
+          const cur = state.currentUserEmail || state.ownerEmail || '';
+          curBadge.textContent = cur ? `현재 접속: ${cur}` : (isGasEnv() ? '구글 클라우드 관리자' : '로컬/미리보기 모드');
+        }
+        if (!listEl) return;
+        const owner = String(state.ownerEmail || '').trim().toLowerCase();
+        const statics = Array.isArray(state.staticAdminEmails) ? state.staticAdminEmails.map(e => String(e).toLowerCase()) : [];
+        const dynamics = Array.isArray(state.adminEmails) ? state.adminEmails.map(e => String(e).toLowerCase()) : [];
+        const chips = [];
+        if (owner) {
+          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200"><span>${escapeHtml(owner)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">소유자</span></span>`);
+        }
+        statics.forEach(em => {
+          if (em === owner) return;
+          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-200"><span>${escapeHtml(em)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-600 text-white">고정</span></span>`);
+        });
+        dynamics.forEach(em => {
+          if (em === owner || statics.includes(em)) return;
+          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-semibold border border-emerald-200"><span>${escapeHtml(em)}</span><button type="button" data-remove-admin-email="${escapeHtml(em)}" class="text-emerald-600 hover:text-red-600 font-bold ml-0.5" title="관리자 권한 회수">&times;</button></span>`);
+        });
+        if (chips.length === 0) {
+          listEl.innerHTML = '<p class="text-xs text-slate-400">추가된 관리자 구글 계정이 없습니다. 기본 배포자 계정 외에 함께 관리할 구글 이메일을 추가해 보세요.</p>';
+        } else {
+          listEl.innerHTML = chips.join('');
+        }
+      }
+
+      function persistAdminAccounts(nextList, actionMsg) {
+        state.adminEmails = Array.from(new Set(nextList.map(x => String(x || '').trim().toLowerCase()).filter(Boolean)));
+        saveState();
+        renderAdminAccountsPanel();
+        if (isGasEnv()) {
+          google.script.run
+            .withSuccessHandler((res) => {
+              if (res && res.ok) {
+                state.adminEmails = Array.isArray(res.admin_emails) ? res.admin_emails : state.adminEmails;
+                if (res.owner_email) state.ownerEmail = res.owner_email;
+                saveState();
+                renderAdminAccountsPanel();
+                showToast(actionMsg + ' (구글 클라우드 반영 완료)', 'success');
+              } else {
+                showToast('관리자 계정 저장 실패: ' + ((res && res.error) || ''), 'error');
+              }
+            })
+            .withFailureHandler((err) => showToast('관리자 계정 저장 오류: ' + String(err), 'error'))
+            .gasSaveAdminAccounts(state.adminEmails);
+        } else {
+          showToast(actionMsg, 'success');
+        }
+      }
+
+      document.getElementById('btn-add-admin-email')?.addEventListener('click', () => {
+        const inp = document.getElementById('input-new-admin-email');
+        const email = String(inp?.value || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showToast('올바른 구글 이메일 주소를 입력해 주세요.', 'error');
+          return;
+        }
+        const cur = Array.isArray(state.adminEmails) ? state.adminEmails.slice() : [];
+        if (cur.includes(email) || email === String(state.ownerEmail || '').toLowerCase()) {
+          showToast('이미 관리자로 등록된 구글 계정입니다.', 'info');
+          return;
+        }
+        cur.push(email);
+        inp.value = '';
+        addLog('ADMIN_ADD', email, '오독인증서버 관리자 구글 계정 추가');
+        persistAdminAccounts(cur, `${email} 계정이 오독인증서버 관리자로 추가되었습니다.`);
+      });
+
+      document.getElementById('admin-accounts-list')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-remove-admin-email]');
+        if (!btn) return;
+        const target = String(btn.dataset.removeAdminEmail || '').trim().toLowerCase();
+        if (!target) return;
+        const next = (state.adminEmails || []).filter(em => String(em).toLowerCase() !== target);
+        addLog('ADMIN_REMOVE', target, '오독인증서버 관리자 구글 계정 제거');
+        persistAdminAccounts(next, `${target} 계정의 오독인증서버 관리자 권한이 해제되었습니다.`);
+      });
+
+      // ── Client Report Portal Link Management ──
+      function generateRandomToken(len = 16) {
+        const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < len; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+        return out;
+      }
+
+      function getClientLinkUrl(token) {
+        return `${CLIENT_PORTAL_BASE_URL}?k=${encodeURIComponent(token)}`;
+      }
+
+      function saveClientLinksToCloud() {
+        saveState();
+        if (isGasEnv()) {
+          google.script.run
+            .withSuccessHandler((res) => {
+              if (res && res.ok) showToast('고객사 전용 링크가 구글 드라이브에 즉시 반영되었습니다!', 'success');
+              else showToast('링크 저장 오류: ' + (res && res.error || '알 수 없음'), 'error');
+            })
+            .withFailureHandler((err) => showToast('링크 저장 실패: ' + err, 'error'))
+            .gasSaveClientLinks(state.clientLinks || {}, buildAuthMetaPayload());
+        } else {
+          showToast('고객사 링크가 저장되었습니다. (실서버 연동 시 즉시 활성화)', 'success');
+        }
+      }
+
+      function renderClientLinkSubCheckboxes(mcName, selectedSubs) {
+        const box = document.getElementById('cl-subs-list');
+        if (!box) return;
+        const mc = (state.mainCompanies || []).find(m => m.name === mcName);
+        const baseSubs = (mc && Array.isArray(mc.subCompanies)) ? mc.subCompanies : [];
+        const allSubs = Array.from(new Set([...baseSubs, ...tempClCustomSubs, ...(selectedSubs || [])])).filter(Boolean);
+        const selSet = new Set((selectedSubs || []).map(s => s.toLowerCase()));
+        if (!allSubs.length) {
+          box.innerHTML = '<div class="col-span-full text-slate-400 py-1">하위기업 목록이 없습니다. 아래에서 폴더명을 직접 입력하세요.</div>';
+          return;
+        }
+        box.innerHTML = allSubs.map(sub => {
+          const chk = selSet.has(sub.toLowerCase()) ? 'checked' : '';
+          return `<label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-emerald-50 cursor-pointer"><input type="checkbox" class="cl-sub-chk rounded" value="${escapeHtml(sub)}" ${chk} /><span class="truncate">${escapeHtml(sub)}</span></label>`;
+        }).join('');
+      }
+
+      function syncClLogoModeUI() {
+        const mode = document.getElementById('cl-logo-mode')?.value || 'auto';
+        document.getElementById('cl-logo-url-wrap')?.classList.toggle('hidden', mode !== 'url');
+        document.getElementById('cl-logo-file-wrap')?.classList.toggle('hidden', mode !== 'data');
+      }
+
+      function openClientLinkModal(token = null) {
+        tempClCustomSubs = [];
+        tempClLogoData = '';
+        const form = document.getElementById('form-client-link');
+        form.reset();
+        const mcSel = document.getElementById('cl-main-comp');
+        mcSel.innerHTML = (state.mainCompanies || []).map(m => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('');
+        const prevImg = document.getElementById('cl-logo-preview');
+        if (prevImg) { prevImg.src = ''; prevImg.classList.add('hidden'); }
+
+        const item = token && state.clientLinks ? state.clientLinks[token] : null;
+        if (item) {
+          document.getElementById('modal-cl-title').textContent = `고객사 링크 수정 — ${item.title || item.subCompanies.join(', ')}`;
+          document.getElementById('cl-token').value = item.token;
+          mcSel.value = item.mainCompany || (state.mainCompanies[0]?.name || '');
+          document.getElementById('cl-pin').value = item.pin || '';
+          document.getElementById('cl-keywords').value = (item.nameKeywords || []).join(', ');
+          document.getElementById('cl-expires').value = item.expiresAt || '';
+          document.getElementById('cl-allow-photo').checked = !!item.allowPhoto;
+          document.getElementById('cl-page-title').value = item.title || '';
+          document.getElementById('cl-subtitle').value = item.subtitle || '';
+          document.getElementById('cl-contact').value = item.contactInfo || '';
+          document.getElementById('cl-logo-mode').value = item.logoMode || 'auto';
+          document.getElementById('cl-active').checked = item.active !== false;
+          if (item.logoMode === 'url') document.getElementById('cl-logo-url').value = item.logoValue || '';
+          if (item.logoMode === 'data' && item.logoValue) {
+            tempClLogoData = item.logoValue;
+            if (prevImg) { prevImg.src = tempClLogoData; prevImg.classList.remove('hidden'); }
+          }
+          const extSet = new Set((item.allowedExts || []).map(x => x.toLowerCase()));
+          document.querySelectorAll('.cl-ext-chk').forEach(chk => { chk.checked = extSet.has(chk.value); });
+          renderClientLinkSubCheckboxes(mcSel.value, item.subCompanies || []);
+        } else {
+          document.getElementById('modal-cl-title').textContent = '새 고객사 결과서 링크 발급';
+          document.getElementById('cl-token').value = '';
+          if (state.mainCompanies.length) mcSel.value = state.mainCompanies[0].name;
+          document.getElementById('cl-logo-mode').value = 'auto';
+          document.getElementById('cl-active').checked = true;
+          document.querySelectorAll('.cl-ext-chk').forEach(chk => { chk.checked = (chk.value === 'pdf'); });
+          renderClientLinkSubCheckboxes(mcSel.value, []);
+        }
+        syncClLogoModeUI();
+        document.getElementById('modal-client-link').classList.remove('hidden');
+      }
+
+      function renderClientLinks() {
+        const listEl = document.getElementById('client-links-list');
+        const badgeEl = document.getElementById('badge-clientlinks-count');
+        const linksObj = state.clientLinks || {};
+        const allItems = Object.values(linksObj).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+        if (badgeEl) badgeEl.textContent = allItems.length;
+
+        const filterSel = document.getElementById('cl-filter-main');
+        if (filterSel) {
+          const curVal = filterSel.value;
+          const mcs = Array.from(new Set(allItems.map(x => x.mainCompany).filter(Boolean)));
+          filterSel.innerHTML = '<option value="">전체 주기업</option>' + mcs.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+          filterSel.value = curVal;
+        }
+        if (!listEl) return;
+
+        const q = (document.getElementById('cl-search')?.value || '').trim().toLowerCase();
+        const mf = document.getElementById('cl-filter-main')?.value || '';
+        const filtered = allItems.filter(it => {
+          if (mf && it.mainCompany !== mf) return false;
+          if (!q) return true;
+          const hay = [it.mainCompany, (it.subCompanies || []).join(' '), it.title, (it.nameKeywords || []).join(' '), (it.allowedExts || []).join(' ')].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="col-span-full text-center py-10 text-slate-400 text-xs sm:text-sm">발급된 고객사 전용 결과서 링크가 없습니다. 우측 상단 <strong>[새 고객사 링크 발급]</strong>을 눌러 하위기업 전용 다운로드 홈페이지를 만들어 보세요.</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(it => {
+          const url = getClientLinkUrl(it.token);
+          const extText = (it.allowedExts && it.allowedExts.length) ? it.allowedExts.map(e => e.toUpperCase()).join(' · ') : '전체 파일';
+          const kwText = (it.nameKeywords && it.nameKeywords.length) ? it.nameKeywords.join(', ') : '';
+          const subsHtml = (it.subCompanies || []).map(s => `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">${escapeHtml(s)}</span>`).join('');
+          const statusBadge = it.active !== false
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">활성</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">중지됨</span>';
+          const pinBadge = it.pin
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">PIN: ${escapeHtml(it.pin)}</span>`
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">PIN 없음</span>';
+          return `
+            <div class="rounded-2xl border ${it.active !== false ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50 opacity-75'} p-4 shadow-xs space-y-3 flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[11px] font-bold text-blue-700">${escapeHtml(it.mainCompany || '-')}</span>
+                      ${statusBadge}
+                      ${pinBadge}
+                      ${it.expiresAt ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold">~${escapeHtml(it.expiresAt)}</span>` : ''}
+                    </div>
+                    <h4 class="text-sm font-bold text-slate-900 mt-1 truncate">${escapeHtml(it.title || (it.subCompanies || []).join(', ') || '고객사 결과서')}</h4>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1">${subsHtml || '<span class="text-[11px] text-slate-400">하위기업 미지정</span>'}</div>
+                <div class="text-[11px] text-slate-600 bg-slate-50 rounded-xl px-3 py-2 space-y-0.5">
+                  <div><strong>허용 확장자:</strong> ${escapeHtml(extText)}${it.allowPhoto ? ' · 사진폴더 포함' : ''}</div>
+                  ${kwText ? `<div><strong>파일명 키워드:</strong> ${escapeHtml(kwText)}</div>` : ''}
+                  <div class="truncate text-blue-600 font-mono text-[10px] pt-0.5">${escapeHtml(url)}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                <button type="button" data-cl-copy="${escapeHtml(it.token)}" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">링크 복사</button>
+                <button type="button" data-cl-msg="${escapeHtml(it.token)}" class="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold">안내문 복사</button>
+                <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold inline-flex items-center">열기</a>
+                <button type="button" data-cl-edit="${escapeHtml(it.token)}" class="ml-auto min-h-[34px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold">수정</button>
+                <button type="button" data-cl-del="${escapeHtml(it.token)}" class="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-semibold">삭제</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('btn-new-client-link')?.addEventListener('click', () => openClientLinkModal(null));
+      document.getElementById('cl-search')?.addEventListener('input', renderClientLinks);
+      document.getElementById('cl-filter-main')?.addEventListener('change', renderClientLinks);
+      document.getElementById('cl-main-comp')?.addEventListener('change', (e) => renderClientLinkSubCheckboxes(e.target.value, []));
+      document.getElementById('cl-logo-mode')?.addEventListener('change', syncClLogoModeUI);
+      document.getElementById('btn-cl-subs-all')?.addEventListener('click', () => document.querySelectorAll('.cl-sub-chk').forEach(c => { c.checked = true; }));
+      document.getElementById('btn-cl-subs-none')?.addEventListener('click', () => document.querySelectorAll('.cl-sub-chk').forEach(c => { c.checked = false; }));
+      document.getElementById('btn-cl-sub-add')?.addEventListener('click', () => {
+        const inp = document.getElementById('cl-sub-custom');
+        const val = (inp?.value || '').trim();
+        if (!val) return;
+        const checked = Array.from(document.querySelectorAll('.cl-sub-chk:checked')).map(c => c.value);
+        tempClCustomSubs.push(val);
+        checked.push(val);
+        renderClientLinkSubCheckboxes(document.getElementById('cl-main-comp').value, checked);
+        inp.value = '';
+      });
+
+      document.querySelectorAll('[data-cl-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.clPreset;
+          const kw = document.getElementById('cl-keywords');
+          const setExts = (arr) => document.querySelectorAll('.cl-ext-chk').forEach(c => { c.checked = arr.includes(c.value); });
+          if (p === 'pdf') { setExts(['pdf']); if (kw) kw.value = ''; }
+          else if (p === 'hwp_maint') { setExts(['hwp', 'hwpx']); if (kw) kw.value = '유지보수결과서'; }
+          else if (p === 'pdf_hwp_report') { setExts(['pdf', 'hwp', 'hwpx']); if (kw) kw.value = '결과서'; }
+          else { setExts([]); if (kw) kw.value = ''; }
+        });
+      });
+
+      document.getElementById('cl-logo-file')?.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 240;
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            tempClLogoData = c.toDataURL('image/png');
+            const prev = document.getElementById('cl-logo-preview');
+            if (prev) { prev.src = tempClLogoData; prev.classList.remove('hidden'); }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(f);
+      });
+
+      document.getElementById('form-client-link')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mainCompany = document.getElementById('cl-main-comp').value.trim();
+        const subCompanies = Array.from(document.querySelectorAll('.cl-sub-chk:checked')).map(c => c.value.trim()).filter(Boolean);
+        if (!mainCompany || !subCompanies.length) {
+          showToast('주기업과 1개 이상의 하위기업을 선택해 주세요.', 'error');
+          return;
+        }
+        const token = document.getElementById('cl-token').value.trim() || generateRandomToken(16);
+        const logoMode = document.getElementById('cl-logo-mode').value || 'auto';
+        const logoValue = logoMode === 'url' ? document.getElementById('cl-logo-url').value.trim() : (logoMode === 'data' ? tempClLogoData : '');
+        const allowedExts = Array.from(document.querySelectorAll('.cl-ext-chk:checked')).map(c => c.value.toLowerCase());
+        const nameKeywords = parseCommaList(document.getElementById('cl-keywords').value);
+        const nowStr = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        const prev = (state.clientLinks && state.clientLinks[token]) || null;
+
+        if (!state.clientLinks || typeof state.clientLinks !== 'object') state.clientLinks = {};
+        state.clientLinks[token] = {
+          token,
+          mainCompany,
+          subCompanies,
+          title: document.getElementById('cl-page-title').value.trim() || `${subCompanies[0]} 결과서 다운로드`,
+          subtitle: document.getElementById('cl-subtitle').value.trim() || '정보통신설비 유지보수·성능점검 결과서 다운로드 센터',
+          contactInfo: document.getElementById('cl-contact').value.trim(),
+          logoMode,
+          logoValue,
+          pin: document.getElementById('cl-pin').value.trim(),
+          expiresAt: document.getElementById('cl-expires').value.trim(),
+          allowedExts,
+          nameKeywords,
+          allowPhoto: Boolean(document.getElementById('cl-allow-photo').checked),
+          active: Boolean(document.getElementById('cl-active').checked),
+          createdAt: prev ? prev.createdAt : nowStr,
+          updatedAt: nowStr,
+        };
+        document.getElementById('modal-client-link').classList.add('hidden');
+        addLog('CLIENT_LINK', `${mainCompany}/${subCompanies.join(',')}`, `전용 결과서 링크 ${prev ? '수정' : '발급'} (${allowedExts.join(',') || '전체'})`);
+        renderClientLinks();
+        saveClientLinksToCloud();
+      });
+
+      document.getElementById('client-links-list')?.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-cl-copy]');
+        const msgBtn = e.target.closest('[data-cl-msg]');
+        const editBtn = e.target.closest('[data-cl-edit]');
+        const delBtn = e.target.closest('[data-cl-del]');
+        if (copyBtn) {
+          const url = getClientLinkUrl(copyBtn.dataset.clCopy);
+          navigator.clipboard?.writeText(url).then(() => showToast('고객사 전용 링크가 복사되었습니다!', 'success')).catch(() => showToast(url, 'info'));
+        } else if (msgBtn) {
+          const it = state.clientLinks && state.clientLinks[msgBtn.dataset.clMsg];
+          if (!it) return;
+          const url = getClientLinkUrl(it.token);
+          const msg = `[${it.title || it.subCompanies.join(', ')}]\n아래 링크에서 PC 또는 스마트폰으로 결과서를 바로 확인·다운로드하실 수 있습니다.\n\n▶ 링크: ${url}` + (it.pin ? `\n▶ 비밀번호(PIN): ${it.pin}` : '') + (it.expiresAt ? `\n▶ 열람 기한: ${it.expiresAt}까지` : '');
+          navigator.clipboard?.writeText(msg).then(() => showToast('카톡·문자 발송용 안내문이 복사되었습니다!', 'success')).catch(() => showToast('복사 실패', 'error'));
+        } else if (editBtn) {
+          openClientLinkModal(editBtn.dataset.clEdit);
+        } else if (delBtn) {
+          const tok = delBtn.dataset.clDel;
+          if (state.clientLinks && state.clientLinks[tok]) {
+            const title = state.clientLinks[tok].title || tok;
+            delete state.clientLinks[tok];
+            addLog('CLIENT_LINK_DELETE', title, '고객사 전용 링크 삭제');
+            renderClientLinks();
+            saveClientLinksToCloud();
+          }
+        }
+      });
+
+      // Initial badge sync
+      setTimeout(() => { try { renderClientLinks(); } catch (e) {} }, 300);
+
+
     })();
-  </script>
+</script>
 </body>
 </html>

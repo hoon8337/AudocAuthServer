@@ -1,7 +1,7 @@
 {
-  "version": "4.3.0",
-  "latest_version": "4.3.0",
+  "version": "4.6.2",
+  "latest_version": "4.6.2",
   "build_date": "2027-01-01",
-  "updated_at": "2027-01-01 03:05:00",
-  "release_notes": "주기업 구글 캘린더 계정별 권한(편집 writer / 보기전용 reader / 권한없음 none) 개별 컨트롤 및 즉시 동기화 지원"
+  "updated_at": "2027-01-01 19:38:00",
+  "release_notes": "v4.6.2 GitHub 단일 저장소 통합 및 13.3AuDoc_Auth_Server 최종 설치파일 자동 동기화: GitHub 푸시 시 PWA 자동 배포 + Windows .exe 자동 빌드/릴리스 + 13.3AuDoc_Auth_Server 자동 동기화, 안드로이드/iOS PWA 홈화면 바로설치 아이콘(192/512px) 추가 및 로컬서버/GAS/PC앱 소스 통합 관리"
 }

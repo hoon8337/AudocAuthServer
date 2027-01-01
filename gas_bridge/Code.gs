@@ -3,17 +3,18 @@
  *
  * 기능:
  * 1. 구글 드라이브 마스터 password.csv 자동 불러오기 · 백업 · 즉시 저장
- * 2. 주기업·이메일 등록/수정/정지/삭제 시 구글 캘린더 계정별 권한(편집 writer / 보기전용 reader / 권한없음 none) 자동 부여·변경·회수
+ * 2. 주기업·이메일 등록/수정/정지/삭제 시 구글 캘린더 계정별·다중 캘린더 권한(편집 writer / 보기전용 reader / 권한없음 none) 자동 부여·변경·회수
  *    ※ GAS 편집기 좌측 [서비스(+)]에서 "Google Calendar API" (식별자: Calendar, v3) 추가 필요
  * 3. 계정별 · 주기업별 상세 활동 관리 (사진 업로드 / 파일 다운로드 / 서류 생성 / 로그인)
  * 4. 드라이브 사진공유폴더(5.1.PHOTO) · 주기업 공유폴더(1_1.AuDoc 구매업체) 최근 업로드 현황 스캔
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.3.0";
+const APP_VERSION = "4.6.2";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
-const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (관리자 전용)
+const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
+const DEPLOY_INSTALL_FOLDER_ID = "1qw5Gaf6m1ZNw3OQQ8JqHaEYYsRESfQmo"; // G:\내 드라이브\13.3AuDoc_Auth_Server (PC/모바일 최종 설치·패치 폴더)
 const VERSION_MANIFEST_FILENAME = "version_manifest.json";
 const MASTER_CSV_FILE_ID = "1rMh7CtJo5b3G4WHc51sI9eW4Zl-o-x7L";
 const PHOTO_ROOT_FOLDER_ID = "1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq";
@@ -48,13 +49,56 @@ function doGet(e) {
 }
 
 function gasGetAuthConfig() {
+  const meta = readAuthMeta_();
   return {
     ok: true,
     app_version: APP_VERSION,
     build_date: APP_BUILD_DATE,
     require_password: Boolean(ADMIN_CONSOLE_PASSWORD && String(ADMIN_CONSOLE_PASSWORD).trim()),
     calendar_api_ready: isCalendarApiReady_(),
+    current_user_email: getCurrentActiveUserEmail_(),
+    owner_email: getEffectiveOwnerEmail_(),
+    admin_emails: getDynamicAdminEmails_(meta),
+    static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
   };
+}
+
+function gasGetAdminAccounts() {
+  try {
+    assertAdmin_();
+    const meta = readAuthMeta_();
+    return {
+      ok: true,
+      owner_email: getEffectiveOwnerEmail_(),
+      current_user_email: getCurrentActiveUserEmail_(),
+      static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
+      admin_emails: getDynamicAdminEmails_(meta),
+      allowed_all: getAllowedAdminEmails_(meta),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasSaveAdminAccounts(emailList) {
+  try {
+    assertAdmin_();
+    const prevMeta = readAuthMeta_();
+    const cleaned = normalizeAdminEmailList_(emailList);
+    prevMeta.adminEmails = cleaned;
+    writeAuthMeta_(prevMeta);
+    return {
+      ok: true,
+      owner_email: getEffectiveOwnerEmail_(),
+      current_user_email: getCurrentActiveUserEmail_(),
+      static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
+      admin_emails: cleaned,
+      allowed_all: getAllowedAdminEmails_(prevMeta),
+      updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 
 function gasVerifyAdminPassword(inputPw) {
@@ -75,6 +119,9 @@ function gasLoadMasterCsv() {
       csv_text: csvText,
       meta: meta,
       calendar_api_ready: isCalendarApiReady_(),
+      owner_email: getEffectiveOwnerEmail_(),
+      current_user_email: getCurrentActiveUserEmail_(),
+      static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
       file_name: file.getName(),
       updated_at: Utilities.formatDate(file.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
     };
@@ -183,35 +230,124 @@ function gasSyncAllCalendarPermissions(targetCompanyName, metaObj) {
 
     for (let i = 0; i < entries.length; i++) {
       const item = entries[i];
-      if (filterKey && normalizeCompanyKey_(item.main_company) !== filterKey) continue;
-      if (!item.main_company) {
-        result.skipped.push({ email: item.email, reason: "주기업 미지정" });
+      const userComps = getUserMainCompanies_(item.email, item.main_company, mergedMeta);
+      if (filterKey && !userComps.some(function (cn) { return normalizeCompanyKey_(cn) === filterKey; })) continue;
+      const calMap = getEffectiveUserCalendarMap_(item.email, item.main_company, item.suspended, mergedMeta, ownedCals);
+      const calIds = Object.keys(calMap);
+      if (calIds.length === 0) {
+        result.skipped.push({
+          email: item.email,
+          company: item.main_company || "",
+          reason: item.main_company ? "일치하는 주기업 캘린더 없음" : "주기업·개별 캘린더 미지정",
+        });
         continue;
       }
-      const cal = resolveCompanyCalendar_(item.main_company, mergedMeta, ownedCals);
-      if (!cal) {
-        result.skipped.push({ email: item.email, company: item.main_company, reason: "일치하는 주기업 캘린더 없음" });
-        continue;
-      }
-      const desiredRole = item.suspended ? "none" : getUserCalendarRole_(item.email, mergedMeta);
-      if (desiredRole === "none") {
-        const rv = revokeCalendarWriter_(cal.id, item.email);
-        if (rv.ok) {
-          if (rv.changed) result.revoked.push({ email: item.email, company: item.main_company, calendar: cal.summary, role: "none" });
-          else result.already_ok.push({ email: item.email, company: item.main_company, status: "권한 없음(정상)" });
+      for (let j = 0; j < calIds.length; j++) {
+        const cid = calIds[j];
+        const target = calMap[cid];
+        const desiredRole = target.role;
+        if (desiredRole === "none") {
+          const rv = revokeCalendarWriter_(cid, item.email);
+          if (rv.ok) {
+            if (rv.changed) result.revoked.push({ email: item.email, company: item.main_company, calendar: target.summary, role: "none" });
+            else result.already_ok.push({ email: item.email, company: item.main_company, calendar: target.summary, status: "권한 없음(정상)" });
+          } else {
+            result.errors.push({ email: item.email, company: item.main_company, calendar: target.summary, error: rv.error });
+          }
         } else {
-          result.errors.push({ email: item.email, company: item.main_company, error: rv.error });
-        }
-      } else {
-        const gr = setCalendarUserRole_(cal.id, item.email, desiredRole);
-        if (gr.ok) {
-          if (gr.changed) result.granted.push({ email: item.email, company: item.main_company, calendar: cal.summary, role: desiredRole });
-          else result.already_ok.push({ email: item.email, company: item.main_company, status: desiredRole === "reader" ? "보기전용 유지" : "편집권한 유지" });
-        } else {
-          result.errors.push({ email: item.email, company: item.main_company, error: gr.error });
+          const gr = setCalendarUserRole_(cid, item.email, desiredRole);
+          if (gr.ok) {
+            if (gr.changed) result.granted.push({ email: item.email, company: item.main_company, calendar: target.summary, role: desiredRole });
+            else result.already_ok.push({ email: item.email, company: item.main_company, calendar: target.summary, status: desiredRole === "reader" ? "보기전용 유지" : "편집권한 유지" });
+          } else {
+            result.errors.push({ email: item.email, company: item.main_company, calendar: target.summary, error: gr.error });
+          }
         }
       }
     }
+    return result;
+  } catch (err) {
+    return { ok: false, api_ready: isCalendarApiReady_(), error: String(err) };
+  }
+}
+
+/**
+ * 특정 이메일 계정 1명의 다중 구글 캘린더 권한을 즉시 강제 동기화
+ */
+function gasSyncUserCalendarMatrix(email, userMatrixMap, metaObj) {
+  try {
+    assertAdmin_();
+    if (!isCalendarApiReady_()) {
+      return {
+        ok: false,
+        api_ready: false,
+        error: "Google Calendar API 고급 서비스가 활성화되지 않았습니다. GAS 편집기 좌측 [서비스(+)]에서 'Google Calendar API'를 추가해 주세요.",
+      };
+    }
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!isValidEmail_(cleanEmail)) {
+      return { ok: false, api_ready: true, error: "유효한 이메일 주소가 아닙니다: " + email };
+    }
+    const mergedMeta = mergeAuthMeta_(readAuthMeta_(), metaObj);
+    if (!mergedMeta.userCalendarMatrix || typeof mergedMeta.userCalendarMatrix !== "object") {
+      mergedMeta.userCalendarMatrix = {};
+    }
+    if (userMatrixMap && typeof userMatrixMap === "object") {
+      const cleanRow = {};
+      Object.keys(userMatrixMap).forEach(function (cid) {
+        const k = String(cid || "").trim();
+        if (!k) return;
+        cleanRow[k] = normalizeCalendarRole_(userMatrixMap[cid]);
+      });
+      mergedMeta.userCalendarMatrix[cleanEmail] = cleanRow;
+    }
+    writeAuthMeta_(mergedMeta);
+
+    const ownedCals = listOwnedCalendars_();
+    const calById = {};
+    ownedCals.forEach(function (c) {
+      if (c && c.id) calById[c.id] = c.summary || c.id;
+    });
+
+    const csvText = readMasterCsvText_();
+    const entries = extractEmailUsersFromCsv_(csvText);
+    const matchedEntry = entries.find(function (e) { return e.email === cleanEmail; }) || null;
+    const isSuspended = Boolean(matchedEntry && matchedEntry.suspended);
+    const mainCompany = matchedEntry ? matchedEntry.main_company : "";
+
+    const calMap = getEffectiveUserCalendarMap_(cleanEmail, mainCompany, isSuspended, mergedMeta, ownedCals);
+    const result = {
+      ok: true,
+      api_ready: true,
+      email: cleanEmail,
+      granted: [],
+      revoked: [],
+      already_ok: [],
+      errors: [],
+    };
+
+    Object.keys(calMap).forEach(function (cid) {
+      const target = calMap[cid];
+      const calName = target.summary || calById[cid] || cid;
+      if (target.role === "none") {
+        const rv = revokeCalendarWriter_(cid, cleanEmail);
+        if (rv.ok) {
+          if (rv.changed) result.revoked.push({ email: cleanEmail, calendar: calName, role: "none" });
+          else result.already_ok.push({ email: cleanEmail, calendar: calName, status: "권한없음 유지" });
+        } else {
+          result.errors.push({ email: cleanEmail, calendar: calName, error: rv.error });
+        }
+      } else {
+        const gr = setCalendarUserRole_(cid, cleanEmail, target.role);
+        if (gr.ok) {
+          if (gr.changed) result.granted.push({ email: cleanEmail, calendar: calName, role: target.role });
+          else result.already_ok.push({ email: cleanEmail, calendar: calName, status: target.role === "reader" ? "보기전용 유지" : "편집 유지" });
+        } else {
+          result.errors.push({ email: cleanEmail, calendar: calName, error: gr.error });
+        }
+      }
+    });
+
     return result;
   } catch (err) {
     return { ok: false, api_ready: isCalendarApiReady_(), error: String(err) };
@@ -589,10 +725,21 @@ function doPost(e) {
       const rows = Utilities.parseCsv(readMasterCsvText_());
       for (let i = 2; i < rows.length; i++) {
         if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid) {
+          const metaNow = readAuthMeta_();
+          const uMetaNow = (metaNow.userMeta && metaNow.userMeta[uid]) ? metaNow.userMeta[uid] : {};
+          const csvComp = uid.indexOf("@") >= 0 ? String(rows[i][1] || "").trim() : "";
+          const multiComps = getUserMainCompanies_(uid, csvComp, metaNow);
+          const acctTypes = Array.isArray(uMetaNow.account_types) && uMetaNow.account_types.length
+            ? uMetaNow.account_types
+            : (uid.indexOf("@") >= 0 ? ["portal", "campro"] : ["audoc_server"]);
+          const scopeNow = (metaNow.userAccessScopes && metaNow.userAccessScopes[uid]) ? metaNow.userAccessScopes[uid] : { enabled: false, scopeMode: "all", subCompanies: [], role: "editor", hideDeploy: false, allowedExts: [], nameKeywords: [] };
           return jsonOut_({
             ok: true,
             username: rows[i][0],
-            main_company: uid.indexOf("@") >= 0 ? String(rows[i][1] || "").trim() : "",
+            account_types: acctTypes,
+            main_company: multiComps[0] || csvComp,
+            main_companies: multiComps,
+            access_scope: scopeNow,
             security_status: String(rows[i][13] || "").trim(),
           });
         }
@@ -759,6 +906,203 @@ function getUserCalendarRole_(email, metaObj) {
   return "writer";
 }
 
+function normalizeUserCalendarMatrix_(rawMatrix) {
+  const out = {};
+  if (!rawMatrix || typeof rawMatrix !== "object") return out;
+  Object.keys(rawMatrix).forEach(function (emailKey) {
+    const cleanEmail = String(emailKey || "").trim().toLowerCase();
+    const row = rawMatrix[emailKey];
+    if (!cleanEmail || !row || typeof row !== "object") return;
+    const cleanRow = {};
+    Object.keys(row).forEach(function (calId) {
+      const cid = String(calId || "").trim();
+      if (!cid) return;
+      cleanRow[cid] = normalizeCalendarRole_(row[calId]);
+    });
+    if (Object.keys(cleanRow).length > 0) {
+      out[cleanEmail] = cleanRow;
+    }
+  });
+  return out;
+}
+
+
+function normalizeStringList_(raw) {
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : String(raw).split(/[|,\n]+/);
+  const seen = {};
+  const out = [];
+  arr.forEach(function (v) {
+    const s = String(v || "").trim();
+    if (!s) return;
+    const k = s.toLowerCase();
+    if (seen[k]) return;
+    seen[k] = true;
+    out.push(s);
+  });
+  return out;
+}
+
+function normalizeUserAccessScopes_(rawScopes) {
+  const out = {};
+  if (!rawScopes || typeof rawScopes !== "object") return out;
+  Object.keys(rawScopes).forEach(function (emailKey) {
+    const cleanEmail = String(emailKey || "").trim().toLowerCase();
+    const item = rawScopes[emailKey];
+    if (!cleanEmail || !item || typeof item !== "object") return;
+    const scopeMode = (String(item.scopeMode || "all").trim().toLowerCase() === "sub_only") ? "sub_only" : "all";
+    const role = (String(item.role || "editor").trim().toLowerCase() === "viewer") ? "viewer" : "editor";
+    const subCompanies = normalizeStringList_(item.subCompanies);
+    const allowedExts = normalizeStringList_(item.allowedExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); });
+    const nameKeywords = normalizeStringList_(item.nameKeywords);
+    const hideDeploy = Boolean(item.hideDeploy);
+    const validTabs = ["deploy", "buyer", "photo"];
+    let visibleTabs;
+    if (Array.isArray(item.visibleTabs)) {
+      visibleTabs = [];
+      item.visibleTabs.forEach(function (t) {
+        const k = String(t || "").trim().toLowerCase();
+        if (validTabs.indexOf(k) !== -1 && visibleTabs.indexOf(k) === -1) visibleTabs.push(k);
+      });
+      if (visibleTabs.length === 0) visibleTabs = ["deploy", "buyer"];
+    } else if (scopeMode === "sub_only") {
+      visibleTabs = ["deploy", "buyer"];
+    } else {
+      visibleTabs = hideDeploy ? ["buyer", "photo"] : ["deploy", "buyer", "photo"];
+    }
+    const hasCustomRule = scopeMode === "sub_only" || role === "viewer" || hideDeploy || visibleTabs.length < 3 || allowedExts.length > 0 || nameKeywords.length > 0;
+    const enabled = (typeof item.enabled === "boolean") ? item.enabled : hasCustomRule;
+    out[cleanEmail] = {
+      enabled: enabled,
+      scopeMode: enabled ? scopeMode : "all",
+      subCompanies: enabled ? subCompanies : [],
+      role: enabled ? role : "editor",
+      visibleTabs: enabled ? visibleTabs : ["deploy", "buyer", "photo"],
+      hideDeploy: enabled ? (visibleTabs.indexOf("deploy") === -1) : false,
+      allowedExts: enabled ? allowedExts : [],
+      nameKeywords: enabled ? nameKeywords : [],
+    };
+  });
+  return out;
+}
+
+function normalizeClientLinks_(rawLinks) {
+  const out = {};
+  if (!rawLinks || typeof rawLinks !== "object") return out;
+  Object.keys(rawLinks).forEach(function (tokenKey) {
+    const token = String(tokenKey || "").trim();
+    const item = rawLinks[tokenKey];
+    if (!token || !item || typeof item !== "object") return;
+    const logoModeRaw = String(item.logoMode || "auto").trim().toLowerCase();
+    const logoMode = (logoModeRaw === "url" || logoModeRaw === "data") ? logoModeRaw : "auto";
+    out[token] = {
+      token: token,
+      mainCompany: String(item.mainCompany || "").trim(),
+      subCompanies: normalizeStringList_(item.subCompanies),
+      title: String(item.title || "").trim(),
+      subtitle: String(item.subtitle || "").trim(),
+      contactInfo: String(item.contactInfo || "").trim(),
+      logoMode: logoMode,
+      logoValue: String(item.logoValue || "").trim(),
+      pin: String(item.pin || "").trim(),
+      expiresAt: String(item.expiresAt || "").trim(),
+      allowedExts: normalizeStringList_(item.allowedExts).map(function (x) { return x.replace(/^\./, "").toLowerCase(); }),
+      nameKeywords: normalizeStringList_(item.nameKeywords),
+      allowPhoto: Boolean(item.allowPhoto),
+      active: item.active !== false,
+      createdAt: String(item.createdAt || "").trim(),
+      updatedAt: String(item.updatedAt || "").trim(),
+    };
+  });
+  return out;
+}
+
+function gasSaveClientLinks(clientLinksObj, metaObj) {
+  try {
+    assertAdmin_();
+    const prevMeta = readAuthMeta_();
+    const merged = mergeAuthMeta_(prevMeta, metaObj || {});
+    if (clientLinksObj && typeof clientLinksObj === "object") {
+      merged.clientLinks = normalizeClientLinks_(clientLinksObj);
+    }
+    writeAuthMeta_(merged);
+    return { ok: true, clientLinks: merged.clientLinks };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function getUserMainCompanies_(email, csvMainCompany, metaObj) {
+  const list = [];
+  const seen = {};
+  function pushName(raw) {
+    const clean = normalizeCompanyNameClean_(raw || "");
+    if (!clean) return;
+    const k = normalizeCompanyKey_(clean);
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    list.push(clean);
+  }
+  pushName(csvMainCompany);
+  const key = String(email || "").trim().toLowerCase();
+  const uMeta = (metaObj && metaObj.userMeta && key) ? metaObj.userMeta[key] : null;
+  if (uMeta && Array.isArray(uMeta.main_companies)) {
+    uMeta.main_companies.forEach(pushName);
+  } else if (uMeta && uMeta.main_company_name) {
+    pushName(uMeta.main_company_name);
+  }
+  return list;
+}
+
+function getEffectiveUserCalendarMap_(email, mainCompany, suspended, metaObj, ownedCals) {
+  const out = {};
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return out;
+  const calById = {};
+  (ownedCals || []).forEach(function (c) {
+    if (c && c.id) calById[c.id] = c.summary || c.id;
+  });
+
+  // 세부적 설정(관리자 선택 격리 정책) 활성화 여부 확인
+  const scopeObj = (metaObj && metaObj.userAccessScopes && metaObj.userAccessScopes[key]) ? metaObj.userAccessScopes[key] : null;
+  const advancedEnabled = Boolean(scopeObj && scopeObj.enabled);
+  const defaultRole = suspended ? "none" : (advancedEnabled ? getUserCalendarRole_(key, metaObj) : "writer");
+
+  // 1) 소속 주기업(1~N개) 기본 매칭 캘린더 자동 연동
+  const companies = getUserMainCompanies_(key, mainCompany, metaObj);
+  companies.forEach(function (compName) {
+    const compCal = resolveCompanyCalendar_(compName, metaObj, ownedCals);
+    if (compCal && compCal.id) {
+      out[compCal.id] = {
+        role: defaultRole,
+        summary: compCal.summary || calById[compCal.id] || compCal.id,
+        company: compName,
+        source: "company",
+      };
+    }
+  });
+
+  // 2) 세부적 설정이 활성화된 경우에만 사용자별 다중 캘린더 개별 지정 매트릭스 오버라이드 적용
+  const matrix = (metaObj && metaObj.userCalendarMatrix && typeof metaObj.userCalendarMatrix === "object")
+    ? metaObj.userCalendarMatrix
+    : {};
+  const userRow = matrix[key];
+  if (userRow && typeof userRow === "object" && (advancedEnabled || !scopeObj)) {
+    Object.keys(userRow).forEach(function (calId) {
+      const cid = String(calId || "").trim();
+      if (!cid) return;
+      const role = suspended ? "none" : normalizeCalendarRole_(userRow[cid]);
+      out[cid] = {
+        role: role,
+        summary: calById[cid] || cid,
+        company: companies[0] || mainCompany || "",
+        source: "matrix",
+      };
+    });
+  }
+  return out;
+}
+
 function setCalendarUserRole_(calendarId, email, desiredRole) {
   const role = normalizeCalendarRole_(desiredRole);
   if (role === "none") {
@@ -903,46 +1247,43 @@ function syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, prevMetaO
     const before = prevMap[email] || null;
     const after = nextMap[email] || null;
 
-    const beforeActive = Boolean(before && !before.suspended && before.main_company);
-    const afterActive = Boolean(after && !after.suspended && after.main_company);
-    const beforeKey = before ? normalizeCompanyKey_(before.main_company) : "";
-    const afterKey = after ? normalizeCompanyKey_(after.main_company) : "";
+    const prevCalMap = before
+      ? getEffectiveUserCalendarMap_(email, before.main_company, before.suspended, effectivePrevMeta, ownedCals)
+      : {};
+    const nextCalMap = after
+      ? getEffectiveUserCalendarMap_(email, after.main_company, after.suspended, effectiveNextMeta, ownedCals)
+      : {};
 
-    const beforeRole = beforeActive ? getUserCalendarRole_(email, effectivePrevMeta) : "none";
-    const afterRole = afterActive ? getUserCalendarRole_(email, effectiveNextMeta) : "none";
+    const allCalIds = {};
+    Object.keys(prevCalMap).forEach(function (cid) { allCalIds[cid] = true; });
+    Object.keys(nextCalMap).forEach(function (cid) { allCalIds[cid] = true; });
 
-    // 주기업 및 권한 단계 모두 변경 없는 경우 스킵
-    if (beforeRole === afterRole && beforeKey === afterKey) return;
+    Object.keys(allCalIds).forEach(function (cid) {
+      const prevEntry = prevCalMap[cid] || null;
+      const nextEntry = nextCalMap[cid] || null;
+      const beforeRole = prevEntry ? prevEntry.role : "none";
+      const afterRole = nextEntry ? nextEntry.role : "none";
+      if (beforeRole === afterRole) return;
 
-    // 1) 이전 주기업 권한 회수 (삭제, 정지, 권한없음 전환, 또는 주기업 변경)
-    if (beforeRole !== "none" && (afterRole === "none" || beforeKey !== afterKey)) {
-      const oldCal = resolveCompanyCalendar_(before.main_company, effectivePrevMeta, ownedCals);
-      if (oldCal) {
-        const rv = revokeCalendarWriter_(oldCal.id, email);
+      const calName = (nextEntry && nextEntry.summary) || (prevEntry && prevEntry.summary) || cid;
+      const compName = (after && after.main_company) || (before && before.main_company) || "";
+
+      if (afterRole === "none") {
+        const rv = revokeCalendarWriter_(cid, email);
         if (rv.ok && rv.changed) {
-          summary.revoked.push({ email: email, company: before.main_company, calendar: oldCal.summary, role: "none" });
+          summary.revoked.push({ email: email, company: compName, calendar: calName, role: "none" });
         } else if (!rv.ok) {
-          summary.errors.push({ email: email, company: before.main_company, action: "revoke", error: rv.error });
+          summary.errors.push({ email: email, company: compName, calendar: calName, action: "revoke", error: rv.error });
         }
       } else {
-        summary.skipped.push({ email: email, company: before.main_company, action: "revoke", reason: "캘린더 없음" });
-      }
-    }
-
-    // 2) 새 주기업 권한 부여 또는 권한 단계 변경 (writer <-> reader)
-    if (afterRole !== "none" && (beforeRole !== afterRole || beforeKey !== afterKey)) {
-      const newCal = resolveCompanyCalendar_(after.main_company, effectiveNextMeta, ownedCals);
-      if (newCal) {
-        const gr = setCalendarUserRole_(newCal.id, email, afterRole);
+        const gr = setCalendarUserRole_(cid, email, afterRole);
         if (gr.ok && gr.changed) {
-          summary.granted.push({ email: email, company: after.main_company, calendar: newCal.summary, role: afterRole });
+          summary.granted.push({ email: email, company: compName, calendar: calName, role: afterRole });
         } else if (!gr.ok) {
-          summary.errors.push({ email: email, company: after.main_company, action: "grant", error: gr.error });
+          summary.errors.push({ email: email, company: compName, calendar: calName, action: "grant", error: gr.error });
         }
-      } else {
-        summary.skipped.push({ email: email, company: after.main_company, action: "grant", reason: "일치하는 주기업 캘린더 없음" });
       }
-    }
+    });
   });
 
   return summary;
@@ -1020,47 +1361,59 @@ function compareSemver_(a, b) {
 }
 
 function readVersionManifest_() {
-  try {
-    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
-    const it = folder.getFilesByName(VERSION_MANIFEST_FILENAME);
-    if (!it.hasNext()) return null;
-    return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
-  } catch (e) {
-    return null;
+  const folderIds = [DEPLOY_INSTALL_FOLDER_ID, AUTH_SERVER_FOLDER_ID];
+  for (let i = 0; i < folderIds.length; i++) {
+    try {
+      const folder = DriveApp.getFolderById(folderIds[i]);
+      const it = folder.getFilesByName(VERSION_MANIFEST_FILENAME);
+      if (it.hasNext()) {
+        return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+      }
+    } catch (e) {}
   }
+  return null;
 }
 
 function scanAuthServerReleaseFiles_() {
-  const out = { zip_file: null, apk_file: null };
-  try {
-    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
-    const it = folder.getFiles();
-    while (it.hasNext()) {
-      const f = it.next();
-      const name = String(f.getName() || "").trim();
-      const fid = f.getId();
-      const updated = Utilities.formatDate(f.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
-      const info = {
-        id: fid,
-        name: name,
-        size: f.getSize(),
-        updated_at: updated,
-        download_url: "https://drive.google.com/uc?export=download&id=" + fid,
-        view_url: "https://drive.google.com/file/d/" + fid + "/view?usp=drivesdk",
-      };
-      if (name === "AuDoc_Auth_Server.zip") {
-        if (!out.zip_file || updated > out.zip_file.updated_at) {
-          out.zip_file = info;
-        }
-      } else if (/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i.test(name)) {
-        const m = name.match(/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i);
-        info.version = m ? m[1] : "1.0";
-        if (!out.apk_file || compareSemver_(info.version, out.apk_file.version) > 0) {
-          out.apk_file = info;
+  const out = { zip_file: null, apk_file: null, exe_file: null };
+  const folderIds = [DEPLOY_INSTALL_FOLDER_ID, AUTH_SERVER_FOLDER_ID];
+  for (let i = 0; i < folderIds.length; i++) {
+    try {
+      const folder = DriveApp.getFolderById(folderIds[i]);
+      const it = folder.getFiles();
+      while (it.hasNext()) {
+        const f = it.next();
+        const name = String(f.getName() || "").trim();
+        const fid = f.getId();
+        const updated = Utilities.formatDate(f.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+        const info = {
+          id: fid,
+          name: name,
+          size: f.getSize(),
+          updated_at: updated,
+          download_url: "https://drive.google.com/uc?export=download&id=" + fid,
+          view_url: "https://drive.google.com/file/d/" + fid + "/view?usp=drivesdk",
+        };
+        if (name === "AuDoc_Auth_Server.zip" || /^AuDoc_Auth_Server_GitHub_v([\d.]+)\.zip$/i.test(name)) {
+          if (!out.zip_file || updated > out.zip_file.updated_at) {
+            out.zip_file = info;
+          }
+        } else if (/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i.test(name)) {
+          const m = name.match(/^AuDoc_Auth_Server_v([\d.]+)\.apk$/i);
+          info.version = m ? m[1] : "1.0";
+          if (!out.apk_file || compareSemver_(info.version, out.apk_file.version) > 0) {
+            out.apk_file = info;
+          }
+        } else if (/^AuDoc_Auth_Server_v([\d.]+)\.exe$/i.test(name)) {
+          const m = name.match(/^AuDoc_Auth_Server_v([\d.]+)\.exe$/i);
+          info.version = m ? m[1] : "1.0";
+          if (!out.exe_file || compareSemver_(info.version, out.exe_file.version) > 0) {
+            out.exe_file = info;
+          }
         }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
   return out;
 }
 
@@ -1080,7 +1433,7 @@ function gasCheckAppUpdate(clientVersion) {
       updated_at: String(manifest.updated_at || (files.zip_file ? files.zip_file.updated_at : APP_BUILD_DATE)),
       has_ui_update: compareSemver_(APP_VERSION, cVer) > 0,
       has_pkg_update: compareSemver_(latestVer, cVer) > 0,
-      release_notes: String(manifest.release_notes || "구글 캘린더 자동 편집권한 부여·회수 및 인앱 버전 표기·원클릭 업데이트 기능"),
+      release_notes: String(manifest.release_notes || "계정유형 다중선택(오독포탈·캠프로·오독Server), 소속주기업 다중선택, 주기업 기본값 자동연동·세부격리 관리자 선택 작동, 관리자 구글계정 동적 추가 지원"),
       zip_file: files.zip_file,
       apk_file: files.apk_file,
     };
@@ -1129,18 +1482,21 @@ function getPatchWebhookSecret_() {
 }
 
 function readPatchManifest_() {
-  try {
-    const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
-    const it = folder.getFilesByName(PATCH_MANIFEST_FILENAME);
-    if (!it.hasNext()) return null;
-    return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
-  } catch (e) {
-    return null;
+  const folderIds = [DEPLOY_INSTALL_FOLDER_ID, AUTH_SERVER_FOLDER_ID];
+  for (let i = 0; i < folderIds.length; i++) {
+    try {
+      const folder = DriveApp.getFolderById(folderIds[i]);
+      const it = folder.getFilesByName(PATCH_MANIFEST_FILENAME);
+      if (it.hasNext()) {
+        return JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
+      }
+    } catch (e) {}
   }
+  return null;
 }
 
-function writeJsonToAuthFolder_(filename, obj) {
-  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+function writeJsonToFolderById_(folderId, filename, obj) {
+  const folder = DriveApp.getFolderById(folderId);
   const it = folder.getFilesByName(filename);
   const text = JSON.stringify(obj, null, 2);
   if (it.hasNext()) {
@@ -1148,6 +1504,13 @@ function writeJsonToAuthFolder_(filename, obj) {
   } else {
     folder.createFile(filename, text, MimeType.PLAIN_TEXT);
   }
+}
+
+function writeJsonToAuthFolder_(filename, obj) {
+  writeJsonToFolderById_(DEPLOY_INSTALL_FOLDER_ID, filename, obj);
+  try {
+    writeJsonToFolderById_(AUTH_SERVER_FOLDER_ID, filename, obj);
+  } catch (e) {}
 }
 
 function handleSyncPatchFromRelease_(body) {
@@ -1176,14 +1539,16 @@ function handleSyncPatchFromRelease_(body) {
     return { ok: false, error: "다운로드된 파일이 유효한 Windows 실행파일(MZ)이 아닙니다." };
   }
 
-  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
-  const existing = folder.getFilesByName(fileName);
-  let savedFile = null;
-  if (existing.hasNext()) {
-    savedFile = existing.next();
-    savedFile.setTrashed(true);
+  // 최종 설치 파일은 G:\내 드라이브\13.3AuDoc_Auth_Server(DEPLOY_INSTALL_FOLDER_ID)에서 일원 관리
+  const folder = DriveApp.getFolderById(DEPLOY_INSTALL_FOLDER_ID);
+  const allIt = folder.getFiles();
+  while (allIt.hasNext()) {
+    const oldF = allIt.next();
+    if (/^AuDoc_Auth_Server_v[\d.]+\.exe$/i.test(String(oldF.getName() || ""))) {
+      try { oldF.setTrashed(true); } catch (e) {}
+    }
   }
-  savedFile = folder.createFile(blob);
+  const savedFile = folder.createFile(blob);
 
   const nowText = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
   const patchManifest = {
@@ -1252,23 +1617,28 @@ function handleDownloadPatchChunk_(body) {
   const offset = Math.max(0, parseInt((body && body.offset) || 0, 10) || 0);
   const chunkSize = Math.max(65536, Math.min(2097152, parseInt((body && body.chunkSize) || 1572864, 10) || 1572864));
 
-  // 보안: 반드시 13.AuDoc_Auth_Server 직하 .exe 파일만 허용
-  const folder = DriveApp.getFolderById(AUTH_SERVER_FOLDER_ID);
+  // 보안: 반드시 13.3AuDoc_Auth_Server(최우선) 또는 13.AuDoc_Auth_Server 직하 .exe 파일만 허용
+  const searchFolderIds = [DEPLOY_INSTALL_FOLDER_ID, AUTH_SERVER_FOLDER_ID];
   let targetFile = null;
-  const it = folder.getFiles();
-  while (it.hasNext()) {
-    const f = it.next();
-    if (!/\.exe$/i.test(String(f.getName() || ""))) continue;
-    if (reqFileId && f.getId() === reqFileId) {
-      targetFile = f;
-      break;
-    }
-    if (!reqFileId) {
-      targetFile = f;
-    }
+  for (let fi = 0; fi < searchFolderIds.length && !targetFile; fi++) {
+    try {
+      const folder = DriveApp.getFolderById(searchFolderIds[fi]);
+      const it = folder.getFiles();
+      while (it.hasNext()) {
+        const f = it.next();
+        if (!/\.exe$/i.test(String(f.getName() || ""))) continue;
+        if (reqFileId && f.getId() === reqFileId) {
+          targetFile = f;
+          break;
+        }
+        if (!reqFileId) {
+          targetFile = f;
+        }
+      }
+    } catch (e) {}
   }
   if (!targetFile) {
-    return { ok: false, error: "13.AuDoc_Auth_Server 폴더에서 .exe 패치 파일을 찾을 수 없습니다." };
+    return { ok: false, error: "13.3AuDoc_Auth_Server 폴더에서 .exe 패치 파일을 찾을 수 없습니다." };
   }
   const bytes = targetFile.getBlob().getBytes();
   const totalSize = bytes.length;
@@ -1292,10 +1662,53 @@ function handleDownloadPatchChunk_(body) {
 // 내부 유틸리티 · 메타데이터 · CSV 백업/저장
 // =========================================================================
 
+function getCurrentActiveUserEmail_() {
+  try {
+    return String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
+
+function normalizeAdminEmailList_(rawList) {
+  const out = [];
+  const seen = {};
+  const arr = Array.isArray(rawList)
+    ? rawList
+    : (typeof rawList === "string" ? rawList.split(/[\s,;]+/) : []);
+  arr.forEach(function (v) {
+    const clean = String(v || "").trim().toLowerCase();
+    if (!clean || !isValidEmail_(clean) || seen[clean]) return;
+    seen[clean] = true;
+    out.push(clean);
+  });
+  return out;
+}
+
+function getDynamicAdminEmails_(metaObj) {
+  const meta = metaObj || readAuthMeta_();
+  return normalizeAdminEmailList_(meta && meta.adminEmails);
+}
+
+function getAllowedAdminEmails_(metaObj) {
+  const list = [];
+  const owner = getEffectiveOwnerEmail_();
+  if (owner) list.push(owner);
+  normalizeAdminEmailList_(ADMIN_EMAILS).forEach(function (e) { list.push(e); });
+  getDynamicAdminEmails_(metaObj).forEach(function (e) { list.push(e); });
+  return normalizeAdminEmailList_(list);
+}
+
 function assertAdmin_() {
-  const email = Session.getActiveUser().getEmail();
-  if (ADMIN_EMAILS.length > 0 && email && ADMIN_EMAILS.indexOf(email) === -1) {
-    throw new Error("관리자 권한이 없습니다: " + email);
+  const email = getCurrentActiveUserEmail_();
+  if (!email) return;
+  const meta = readAuthMeta_();
+  const staticList = normalizeAdminEmailList_(ADMIN_EMAILS);
+  const dynamicList = getDynamicAdminEmails_(meta);
+  if (staticList.length === 0 && dynamicList.length === 0) return;
+  const allowed = getAllowedAdminEmails_(meta);
+  if (allowed.indexOf(email) === -1) {
+    throw new Error("오독인증서버 관리자 권한이 없는 구글 계정입니다: " + email);
   }
 }
 
@@ -1336,8 +1749,13 @@ function readAuthMeta_() {
     groups: null,
     userMeta: {},
     companyCalendars: {},
+    userCalendarRoles: {},
+    userCalendarMatrix: {},
     calendarSyncEnabled: true,
     calendarAutoCreate: false,
+    userAccessScopes: {},
+    clientLinks: {},
+    adminEmails: [],
   };
   if (!it.hasNext()) return fallback;
   try {
@@ -1347,8 +1765,13 @@ function readAuthMeta_() {
         groups: Array.isArray(parsed.groups) ? parsed.groups : null,
         userMeta: (parsed.userMeta && typeof parsed.userMeta === "object") ? parsed.userMeta : {},
         companyCalendars: (parsed.companyCalendars && typeof parsed.companyCalendars === "object") ? parsed.companyCalendars : {},
+        userCalendarRoles: (parsed.userCalendarRoles && typeof parsed.userCalendarRoles === "object") ? parsed.userCalendarRoles : {},
+        userCalendarMatrix: normalizeUserCalendarMatrix_(parsed.userCalendarMatrix),
         calendarSyncEnabled: parsed.calendarSyncEnabled !== false,
         calendarAutoCreate: Boolean(parsed.calendarAutoCreate),
+        userAccessScopes: normalizeUserAccessScopes_(parsed.userAccessScopes),
+        clientLinks: normalizeClientLinks_(parsed.clientLinks),
+        adminEmails: normalizeAdminEmailList_(parsed.adminEmails),
       };
     }
     return fallback;
@@ -1363,8 +1786,12 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     userMeta: {},
     companyCalendars: {},
     userCalendarRoles: {},
+    userCalendarMatrix: {},
     calendarSyncEnabled: true,
     calendarAutoCreate: false,
+    userAccessScopes: {},
+    clientLinks: {},
+    adminEmails: [],
   };
   if (!nextObj || typeof nextObj !== "object") return base;
   return {
@@ -1376,12 +1803,24 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     userCalendarRoles: (nextObj.userCalendarRoles && typeof nextObj.userCalendarRoles === "object")
       ? nextObj.userCalendarRoles
       : (base.userCalendarRoles || {}),
+    userCalendarMatrix: (nextObj.userCalendarMatrix && typeof nextObj.userCalendarMatrix === "object")
+      ? normalizeUserCalendarMatrix_(nextObj.userCalendarMatrix)
+      : normalizeUserCalendarMatrix_(base.userCalendarMatrix),
     calendarSyncEnabled: (typeof nextObj.calendarSyncEnabled === "boolean")
       ? nextObj.calendarSyncEnabled
       : (base.calendarSyncEnabled !== false),
     calendarAutoCreate: (typeof nextObj.calendarAutoCreate === "boolean")
       ? nextObj.calendarAutoCreate
       : Boolean(base.calendarAutoCreate),
+    userAccessScopes: (nextObj.userAccessScopes && typeof nextObj.userAccessScopes === "object")
+      ? normalizeUserAccessScopes_(nextObj.userAccessScopes)
+      : normalizeUserAccessScopes_(base.userAccessScopes),
+    clientLinks: (nextObj.clientLinks && typeof nextObj.clientLinks === "object")
+      ? normalizeClientLinks_(nextObj.clientLinks)
+      : normalizeClientLinks_(base.clientLinks),
+    adminEmails: Array.isArray(nextObj.adminEmails)
+      ? normalizeAdminEmailList_(nextObj.adminEmails)
+      : normalizeAdminEmailList_(base.adminEmails),
   };
 }
 
@@ -1394,8 +1833,12 @@ function writeAuthMeta_(obj) {
     userMeta: (obj && obj.userMeta && typeof obj.userMeta === "object") ? obj.userMeta : {},
     companyCalendars: (obj && obj.companyCalendars && typeof obj.companyCalendars === "object") ? obj.companyCalendars : {},
     userCalendarRoles: (obj && obj.userCalendarRoles && typeof obj.userCalendarRoles === "object") ? obj.userCalendarRoles : {},
+    userCalendarMatrix: normalizeUserCalendarMatrix_(obj && obj.userCalendarMatrix),
     calendarSyncEnabled: (obj && typeof obj.calendarSyncEnabled === "boolean") ? obj.calendarSyncEnabled : true,
     calendarAutoCreate: Boolean(obj && obj.calendarAutoCreate),
+    userAccessScopes: normalizeUserAccessScopes_(obj && obj.userAccessScopes),
+    clientLinks: normalizeClientLinks_(obj && obj.clientLinks),
+    adminEmails: normalizeAdminEmailList_(obj && obj.adminEmails),
   };
   const text = JSON.stringify(safeObj, null, 2);
   if (it.hasNext()) {
