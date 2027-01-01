@@ -10,7 +10,7 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.6.3";
+const APP_VERSION = "4.6.4";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-01";
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
@@ -665,6 +665,11 @@ function doPost(e) {
     // 로터스봇(LotusBot) 원격 사용자 등록/삭제/정지/조회 명령 처리
     if (String(body.action || "").indexOf("bot_") === 0) {
       return jsonOut_(handleBotCommand_(body));
+    }
+
+    // GitHub Pages PWA / Windows PC(.exe) 프론트엔드 RPC 브릿지 (오독포탈 동일 구조)
+    if (body.action === "rpc") {
+      return jsonOut_(handleFrontendRpc_(body));
     }
 
     // GitHub Actions 릴리스 자동 동기화 웹훅 (오독포탈 동일 방식)
@@ -1892,4 +1897,37 @@ function saveMasterCsvText_(csvText) {
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// =========================================================================
+// GitHub Pages PWA / Windows PC(.exe) 프론트엔드 RPC 브릿지 (화이트리스트)
+// =========================================================================
+function handleFrontendRpc_(body) {
+  const fn = String((body && body.fn) || "").trim();
+  const args = Array.isArray(body && body.args) ? body.args : [];
+  const allowed = {
+    gasCheckAppUpdate: function (a) { return gasCheckAppUpdate(a[0]); },
+    gasGetAuthConfig: function () { return gasGetAuthConfig(); },
+    gasVerifyAdminPassword: function (a) { return gasVerifyAdminPassword(a[0]); },
+    gasLoadMasterCsv: function () { return gasLoadMasterCsv(); },
+    gasSaveMasterCsv: function (a) { return gasSaveMasterCsv(a[0], a[1]); },
+    gasLoadCompaniesFromDrive: function () { return gasLoadCompaniesFromDrive(); },
+    gasListGoogleCalendars: function () { return gasListGoogleCalendars(); },
+    gasSyncAllCalendarPermissions: function (a) { return gasSyncAllCalendarPermissions(a[0], a[1]); },
+    gasSyncUserCalendarMatrix: function (a) { return gasSyncUserCalendarMatrix(a[0], a[1]); },
+    gasLoadActivityData: function () { return gasLoadActivityData(); },
+    gasSaveActivityData: function (a) { return gasSaveActivityData(a[0]); },
+    gasScanDriveActivity: function () { return gasScanDriveActivity(); },
+    gasSaveAdminAccounts: function (a) { return gasSaveAdminAccounts(a[0]); },
+    gasSaveClientLinks: function (a) { return gasSaveClientLinks(a[0]); },
+  };
+  if (!allowed[fn]) {
+    return { ok: false, error: "허용되지 않은 RPC 함수입니다: " + fn };
+  }
+  try {
+    const result = allowed[fn](args);
+    return { ok: true, result: result };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
 }

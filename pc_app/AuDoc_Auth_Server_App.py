@@ -17,8 +17,12 @@ from pathlib import Path
 
 import webview
 
-APP_VERSION = "4.6.3"
+APP_VERSION = "4.6.4"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
+PWA_URL = os.environ.get(
+    "AUDOC_AUTH_PWA_URL",
+    "https://hoon8337.github.io/AudocAuthServer/",
+)
 GAS_EXEC_URL = os.environ.get(
     "AUDOC_AUTH_GAS_URL",
     "https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec",
@@ -70,7 +74,7 @@ class AuthAppNativeApi:
         # 1) GitHub Releases CDN 직접 다운로드 우선
         if direct_url.startswith("http"):
             try:
-                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.6.3"})
+                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.6.4"})
                 with urllib.request.urlopen(req, timeout=60) as resp:
                     data = resp.read()
                 if len(data) > 1024 and data[:2] == b"MZ":
@@ -131,7 +135,7 @@ def main() -> None:
     api = AuthAppNativeApi()
     win = webview.create_window(
         APP_TITLE,
-        GAS_EXEC_URL,
+        PWA_URL,
         width=1280,
         height=840,
         min_size=(420, 640),
