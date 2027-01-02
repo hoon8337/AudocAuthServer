@@ -85,7 +85,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.0.0</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.9.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -157,7 +157,7 @@
           </div>
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v5.0.0</span>
+            <span id="header-app-version">v4.9.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -192,7 +192,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.0.0</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.9.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -1502,7 +1502,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.0.0</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.9.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1669,7 +1669,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '5.0.0';
+      const APP_VERSION = '4.9.0';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -4830,31 +4830,16 @@
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const vj = await resp.json();
             const lv = String(vj.version || vj.latest_version || APP_VERSION).replace(/^v/i, '');
-            const nativeApkVer = (window.AuDocAndroidOTA && typeof window.AuDocAndroidOTA.getNativeVersion === 'function')
-              ? String(window.AuDocAndroidOTA.getNativeVersion() || '').replace(/^v/i, '')
-              : '';
-            const hasWebUpd = compareSemverClient(lv, APP_VERSION) > 0;
-            const hasNativeApkUpd = Boolean(nativeApkVer && compareSemverClient(lv, nativeApkVer) > 0);
-            const hasUpd = hasWebUpd || hasNativeApkUpd;
-            window.__audocLatestOtaInfo = {
-              version: lv,
-              apkUrl: vj.apk_download_url || `https://github.com/hoon8337/AudocAuthServer/releases/download/v${lv}/${vj.apkFileName || ('AuDoc_Auth_Server_v' + lv + '.apk')}`,
-              hasWebUpd,
-              hasNativeApkUpd,
-              nativeApkVer,
-            };
+            const hasUpd = compareSemverClient(lv, APP_VERSION) > 0;
             renderUpdateUi({
               ok: true,
               latest_version: lv,
               has_update: hasUpd,
               updated_at: vj.updated_at || vj.build_date || APP_BUILD_DATE,
-              release_notes: vj.releaseNotes || vj.release_notes || '',
+              release_notes: vj.release_notes || '',
             });
             if (showToastFeedback) {
-              const label = hasNativeApkUpd
-                ? `Android APK 새 버전 v${lv}이 있습니다! 버튼 한 번으로 OTA 설치하세요.`
-                : (hasWebUpd ? `새 OTA 버전 v${lv}이 있습니다! 바로 적용하세요.` : `현재 최신 OTA 버전(v${APP_VERSION})입니다.`);
-              showToast(label, hasUpd ? 'info' : 'success');
+              showToast(hasUpd ? `새 버전 v${lv}이 있습니다! 바로 업데이트하세요.` : `현재 최신 버전(v${APP_VERSION})입니다.`, hasUpd ? 'info' : 'success');
             }
           } catch (err) {
             renderUpdateUi({ ok: false, error: 'version.json 조회 실패' });
@@ -4948,24 +4933,6 @@
           return;
         }
 
-        // Android APK 네이티브 OTA 브릿지 연동 (새 APK면 앱 내 자동 다운로드·설치, 아니면 웹 UI 즉시 OTA 리로드)
-        if (window.AuDocAndroidOTA) {
-          const ota = window.__audocLatestOtaInfo || {};
-          if (ota.hasNativeApkUpd && ota.apkUrl && typeof window.AuDocAndroidOTA.installUpdate === 'function') {
-            if (pBox) pBox.classList.remove('hidden');
-            if (pTxt) pTxt.textContent = `Android APK v${ota.version} OTA 다운로드 시작 중... 완료되면 설치 화면이 자동으로 열립니다.`;
-            window.AuDocAndroidOTA.installUpdate(ota.apkUrl, ota.version || 'latest');
-            showToast(`v${ota.version} APK OTA 다운로드를 시작했습니다.`, 'success');
-            return;
-          }
-          if (typeof window.AuDocAndroidOTA.reloadLatestWeb === 'function') {
-            if (pBox) pBox.classList.remove('hidden');
-            if (pTxt) pTxt.textContent = '최신 OTA 화면을 즉시 불러오는 중...';
-            window.AuDocAndroidOTA.reloadLatestWeb();
-            return;
-          }
-        }
-
         // GAS / WebApp / APK WebView: 캐시 비우고 최신 버전 즉시 리로드
         if (pBox) pBox.classList.remove('hidden');
         if (pTxt) pTxt.textContent = '최신 화면으로 즉시 업데이트 중...';
@@ -5017,13 +4984,6 @@
       try { renderAll(); } catch (initErr) { console.warn('[Init renderAll warn]', initErr); }
       try { setTab(state.activeTab || 'dashboard'); } catch (tabErr) { console.warn('[Init setTab warn]', tabErr); }
       setTimeout(() => { try { checkAppUpdate(false); } catch (_) {} }, 1500);
-      let __lastOtaCheckAt = Date.now();
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && Date.now() - __lastOtaCheckAt > 300000) {
-          __lastOtaCheckAt = Date.now();
-          try { checkAppUpdate(false); } catch (_) {}
-        }
-      });
 
       const btnScanStorage = document.getElementById('btn-scan-storage');
       if (btnScanStorage) {
