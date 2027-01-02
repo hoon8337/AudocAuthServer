@@ -1,5 +1,6 @@
 """
 오독인증서버 (AuDoc Auth Server) - Windows PC 전용 하이브리드 실행기 (pywebview)
+- v4.7.0: 로그인/접속 안정성 강화 (WebView2 영구 세션 저장소, GAS 자동 재시도, 헬스체크)
 - 오독포탈(AuDoc_Drive_Portal.py)과 동일한 자동 업데이트(GitHub Releases CDN 우선 + GAS 청크 폴백 + CP949 CRLF 자가 교체) 지원
 """
 
@@ -12,12 +13,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
 import webview
 
-APP_VERSION = "4.6.6"
+APP_VERSION = "4.7.0"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 PWA_URL = os.environ.get(
     "AUDOC_AUTH_PWA_URL",
@@ -29,15 +31,27 @@ GAS_EXEC_URL = os.environ.get(
 )
 
 
-def _post_gas(payload: dict, timeout: int = 25) -> dict:
-    req = urllib.request.Request(
-        GAS_EXEC_URL,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def _post_gas(payload: dict, timeout: int = 25, retries: int = 2) -> dict:
+    last_err: Exception | None = None
+    data_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    for attempt in range(1, max(1, retries) + 1):
+        try:
+            req = urllib.request.Request(
+                GAS_EXEC_URL,
+                data=data_bytes,
+                headers={
+                    "Content-Type": "text/plain;charset=utf-8",
+                    "User-Agent": f"AuDocAuthServer/{APP_VERSION}",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(0.8 * attempt)
+    raise last_err if last_err else RuntimeError("GAS 요청 실패")
 
 
 class AuthAppNativeApi:
@@ -53,9 +67,15 @@ class AuthAppNativeApi:
     def get_app_version(self) -> dict:
         return {"ok": True, "version": APP_VERSION}
 
+    def health_check(self) -> dict:
+        try:
+            return _post_gas({"action": "health"}, timeout=10, retries=2)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     def check_pc_update(self) -> dict:
         try:
-            res = _post_gas({"action": "checkPcAppUpdate", "currentVersion": APP_VERSION}, timeout=15)
+            res = _post_gas({"action": "checkPcAppUpdate", "currentVersion": APP_VERSION}, timeout=15, retries=2)
             self._last_update_info = res
             return res
         except Exception as exc:
@@ -74,7 +94,7 @@ class AuthAppNativeApi:
         # 1) GitHub Releases CDN 직접 다운로드 우선
         if direct_url.startswith("http"):
             try:
-                req = urllib.request.Request(direct_url, headers={"User-Agent": "AuDocAuthServer-Updater/4.6.6"})
+                req = urllib.request.Request(direct_url, headers={"User-Agent": f"AuDocAuthServer-Updater/{APP_VERSION}"})
                 with urllib.request.urlopen(req, timeout=60) as resp:
                     data = resp.read()
                 if len(data) > 1024 and data[:2] == b"MZ":
@@ -90,6 +110,7 @@ class AuthAppNativeApi:
                 chunk_res = _post_gas(
                     {"action": "downloadPatchChunk", "fileId": file_id, "offset": offset, "chunkSize": 1572864},
                     timeout=30,
+                    retries=2,
                 )
                 if not chunk_res.get("ok"):
                     return {"ok": False, "error": chunk_res.get("error") or "패치 청크 다운로드 실패"}
@@ -119,7 +140,6 @@ class AuthAppNativeApi:
         bat_path.write_bytes(("\r\n".join(bat_lines) + "\r\n").encode("cp949", errors="replace"))
 
         def _exit_and_swap() -> None:
-            import time
             time.sleep(0.8)
             subprocess.Popen(
                 ["cmd", "/c", str(bat_path)],
@@ -129,6 +149,16 @@ class AuthAppNativeApi:
 
         threading.Thread(target=_exit_and_swap, daemon=True).start()
         return {"ok": True, "version": info.get("latestVersion") or APP_VERSION}
+
+
+def _get_webview_storage_dir() -> str:
+    base = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "AuDocAuthServer" / "webview_data"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        base = Path(tempfile.gettempdir()) / "AuDocAuthServer_webview"
+        base.mkdir(parents=True, exist_ok=True)
+    return str(base)
 
 
 def main() -> None:
@@ -142,7 +172,10 @@ def main() -> None:
         js_api=api,
     )
     api.set_window(win)
-    webview.start()
+    try:
+        webview.start(private_mode=False, storage_path=_get_webview_storage_dir())
+    except TypeError:
+        webview.start()
 
 
 if __name__ == "__main__":

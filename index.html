@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=4.7.0" />
   <title>오독인증서버 — AuDoc 통합 인증·기업 관리 콘솔</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +39,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.6.6</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.7.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -106,7 +106,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.6.6</span>
+            <span id="header-app-version">v4.7.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -141,7 +141,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.6.6</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.7.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -292,6 +292,83 @@
                   <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold shrink-0 whitespace-nowrap">호환 완료</span>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5 truncate">음성/봇 원격 사용자 등록·삭제·정지 및 인증 연동</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Company Total Storage Usage (v4.7.0) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <i data-lucide="hard-drive" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">주기업 전체 스토리지 사용량</h3>
+                  <span id="storage-scan-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">대기 중</span>
+                </div>
+                <p id="storage-scan-meta" class="text-xs text-slate-500 mt-0.5">구매업체 서류폴더(1_1.AuDoc 구매업체) + 현장사진폴더(5.1.PHOTO) 통합 용량</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-scan-storage" type="button" class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span id="btn-scan-storage-label">스토리지 실시간 스캔</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Drive Account Quota Bar -->
+            <div id="storage-drive-quota-box" class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-700">구글 드라이브 전체 계정 스토리지</span>
+                <span id="storage-drive-quota-text" class="font-bold text-slate-800">확인 중...</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="storage-drive-quota-bar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
+                <div class="bg-white rounded-lg border border-slate-200/70 px-3 py-2">
+                  <div class="text-[11px] text-slate-500">주기업 합계 용량</div>
+                  <div id="storage-sum-total" class="text-sm font-bold text-slate-900 mt-0.5">-</div>
+                </div>
+                <div class="bg-white rounded-lg border border-slate-200/70 px-3 py-2">
+                  <div class="text-[11px] text-slate-500">서류폴더 합계</div>
+                  <div id="storage-sum-buyer" class="text-sm font-bold text-blue-700 mt-0.5">-</div>
+                </div>
+                <div class="bg-white rounded-lg border border-slate-200/70 px-3 py-2">
+                  <div class="text-[11px] text-slate-500">사진폴더 합계</div>
+                  <div id="storage-sum-photo" class="text-sm font-bold text-emerald-700 mt-0.5">-</div>
+                </div>
+                <div class="bg-white rounded-lg border border-slate-200/70 px-3 py-2">
+                  <div class="text-[11px] text-slate-500">집계 총 파일 수</div>
+                  <div id="storage-sum-files" class="text-sm font-bold text-indigo-700 mt-0.5">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Main Company Storage Table + Chart -->
+            <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+              <div class="xl:col-span-3 overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="py-2.5 px-3 font-bold">주기업명</th>
+                      <th class="py-2.5 px-3 font-bold text-right">전체 용량</th>
+                      <th class="py-2.5 px-3 font-bold text-right hidden sm:table-cell">서류폴더</th>
+                      <th class="py-2.5 px-3 font-bold text-right hidden sm:table-cell">사진폴더</th>
+                      <th class="py-2.5 px-3 font-bold text-right">파일수</th>
+                      <th class="py-2.5 px-3 font-bold w-24">비중</th>
+                      <th class="py-2.5 px-2 font-bold text-center w-12">갱신</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-storage-tbody" class="divide-y divide-slate-100">
+                    <tr><td colspan="7" class="py-6 text-center text-slate-400 text-xs">우측 상단 [스토리지 실시간 스캔] 버튼을 누르면 주기업별 전체 용량을 집계합니다.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="xl:col-span-2 bg-slate-50/70 rounded-xl border border-slate-200/80 p-3.5 flex flex-col">
+                <div class="text-xs font-bold text-slate-700 mb-2">주기업별 서류 · 사진 용량 비교 (MB)</div>
+                <div class="relative flex-1 min-h-[210px]">
+                  <canvas id="chart-company-storage"></canvas>
+                </div>
               </div>
             </div>
           </div>
@@ -1341,7 +1418,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.6.6</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.7.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1508,29 +1585,69 @@
 
   <script>
     (function () {
-      const APP_VERSION = '4.6.6';
+      const APP_VERSION = '4.7.0';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
+        const HEAVY_RPC_FNS = new Set(['gasCalculateCompanyStorage', 'gasScanDriveActivity', 'gasSyncAllCalendarPermissions', 'gasSaveMasterCsv']);
+        async function fetchGasRpcWithRetry(fnName, args) {
+          const timeoutMs = HEAVY_RPC_FNS.has(fnName) ? 45000 : 28000;
+          const maxAttempts = HEAVY_RPC_FNS.has(fnName) ? 2 : 3;
+          let lastErr = null;
+          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+              const resp = await fetch(GAS_BRIDGE_EXEC_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'rpc', fn: fnName, args: args }),
+                signal: ctrl ? ctrl.signal : undefined,
+                cache: 'no-store',
+              });
+              if (timer) clearTimeout(timer);
+              const txt = await resp.text();
+              if (!resp.ok) {
+                throw new Error('HTTP ' + resp.status + ' 응답 오류');
+              }
+              let data;
+              try {
+                data = JSON.parse(txt);
+              } catch (e) {
+                throw new Error('GAS 응답 파싱 실패 (일시적 서버 지연 또는 배포 권한 확인 필요)');
+              }
+              if (!data || data.ok === false) {
+                const msg = (data && data.error) || 'GAS RPC 호출 실패';
+                if (/처리 중입니다|Service invoked too many times|rate/i.test(msg) && attempt < maxAttempts) {
+                  throw new Error(msg);
+                }
+                const fatalErr = new Error(msg);
+                fatalErr._noRetry = true;
+                throw fatalErr;
+              }
+              return data.result;
+            } catch (err) {
+              if (timer) clearTimeout(timer);
+              lastErr = (err && err.name === 'AbortError')
+                ? new Error('인증서버 응답 시간 초과 (' + Math.round(timeoutMs / 1000) + '초)')
+                : err;
+              if (err && err._noRetry) break;
+              if (attempt < maxAttempts) {
+                await new Promise((r) => setTimeout(r, attempt * 900));
+              }
+            }
+          }
+          throw lastErr || new Error('GAS RPC 연결 실패');
+        }
         function createGasRpcRunner(onOk, onErr) {
           return new Proxy({}, {
             get(_t, prop) {
               if (prop === 'withSuccessHandler') return (fn) => createGasRpcRunner(fn, onErr);
               if (prop === 'withFailureHandler') return (fn) => createGasRpcRunner(onOk, fn);
               return (...args) => {
-                fetch(GAS_BRIDGE_EXEC_URL, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                  body: JSON.stringify({ action: 'rpc', fn: String(prop), args: args })
-                })
-                  .then((r) => r.text())
-                  .then((txt) => {
-                    let data;
-                    try { data = JSON.parse(txt); } catch (e) { throw new Error('GAS 응답 파싱 실패 (권한 확인 필요)'); }
-                    if (!data || data.ok === false) {
-                      throw new Error((data && data.error) || 'GAS RPC 호출 실패');
-                    }
-                    if (typeof onOk === 'function') onOk(data.result);
+                fetchGasRpcWithRetry(String(prop), args)
+                  .then((result) => {
+                    if (typeof onOk === 'function') onOk(result);
                   })
                   .catch((err) => {
                     if (typeof onErr === 'function') onErr(err);
@@ -1544,11 +1661,13 @@
         window.google.script = window.google.script || {};
         window.google.script.run = createGasRpcRunner(null, null);
       }
-      const APP_BUILD_DATE = '2027-01-01';
+      const APP_BUILD_DATE = '2027-01-02';
       const STORAGE_KEY = 'audoc_auth_server_state_v1';
       let latestUpdateInfo = null;
       let chartGroups = null;
       let chartCompanies = null;
+      let chartCompanyStorage = null;
+      let storageScanInFlight = false;
       let pendingConfirmCallback = null;
 
       function createDefaultState() {
@@ -2190,69 +2309,67 @@
         if (!isGasEnv()) return;
         const reqVersion = localMutationVersion;
         const stEl = document.getElementById('gas-sync-status');
-        if (stEl) stEl.textContent = '구글 드라이브 주기업 폴더 및 password.csv 불러오는 중...';
+        if (stEl) stEl.textContent = 'password.csv 마스터 인증 DB 빠르게 불러오는 중...';
 
         const isStaleLoad = () => !forceReload && (localMutationVersion !== reqVersion || gasSaveInFlight || gasSaveQueued);
 
-        const loadCsvStep = (hasDriveCompanies, compCount, driveCompanies) => {
-          if (isStaleLoad()) {
-            if (stEl) stEl.textContent = '사용자 수정 사항 우선 보존됨 — 자동 저장 대기 중';
-            return;
-          }
-          google.script.run
-            .withSuccessHandler((res) => {
-              if (isStaleLoad()) {
-                if (stEl) stEl.textContent = '사용자 수정 사항이 우선 적용되어 이전 드라이브 응답을 건너뛰었습니다.';
-                return;
-              }
-              if (res && res.ok) {
-                if (hasDriveCompanies && Array.isArray(driveCompanies)) {
-                  state.mainCompanies = driveCompanies;
-                  if (driveCompanies.length > 0 && !driveCompanies.some(m => m.id === state.selectedMainCompanyId)) {
-                    state.selectedMainCompanyId = driveCompanies[0].id;
-                  }
-                } else if (!hasDriveCompanies) {
-                  state.mainCompanies = [];
-                }
-                if (typeof res.calendar_api_ready === 'boolean') state.calendarApiReady = res.calendar_api_ready;
-                if (res.owner_email) state.ownerEmail = res.owner_email;
-                if (res.current_user_email) state.currentUserEmail = res.current_user_email;
-                if (Array.isArray(res.static_admin_emails)) state.staticAdminEmails = res.static_admin_emails;
-                suppressGasAutoSave = true;
-                const cnt = importCsvText(res.csv_text, res.file_name || 'password.csv', hasDriveCompanies, res.meta || null) || 0;
-                suppressGasAutoSave = false;
-                if (stEl) stEl.textContent = `${res.file_name || 'password.csv'} (${cnt}명 · 주기업 ${compCount || state.mainCompanies.length}개사 · ${res.updated_at})`;
-              } else {
-                if (stEl) stEl.textContent = '불러오기 실패: ' + ((res && res.error) || '알 수 없는 오류');
-                showToast('드라이브 불러오기 실패: ' + ((res && res.error) || ''), 'error');
-              }
-            })
-            .withFailureHandler((err) => {
-              if (stEl) stEl.textContent = '연결 오류: ' + String(err);
-              showToast('드라이브 연결 오류: ' + String(err), 'error');
-            })
-            .gasLoadMasterCsv();
-        };
-
+        // Step 1: password.csv + audoc_auth_meta.json 최우선 고속 로드 (로그인·초기화 지연/다운 방지)
         google.script.run
-          .withSuccessHandler((cRes) => {
-            if (isStaleLoad()) return;
-            if (cRes && cRes.ok && Array.isArray(cRes.companies)) {
-              const cleanedComps = cRes.companies.map(c => ({
-                ...c,
-                name: normalizeCompanyName(c.name),
-                folderName: String(c.folderName || c.name || '').trim().replace(/\.lnk$/i, '').trim(),
-              }));
-              loadCsvStep(true, cleanedComps.length, cleanedComps);
-            } else {
-              loadCsvStep(false, 0, []);
+          .withSuccessHandler((res) => {
+            if (isStaleLoad()) {
+              if (stEl) stEl.textContent = '사용자 수정 사항이 우선 적용되어 이전 드라이브 응답을 건너뛰었습니다.';
+              return;
             }
+            if (!res || !res.ok) {
+              if (stEl) stEl.textContent = '불러오기 실패: ' + ((res && res.error) || '알 수 없는 오류');
+              showToast('드라이브 불러오기 실패: ' + ((res && res.error) || ''), 'error');
+              return;
+            }
+            if (typeof res.calendar_api_ready === 'boolean') state.calendarApiReady = res.calendar_api_ready;
+            if (res.owner_email) state.ownerEmail = res.owner_email;
+            if (res.current_user_email) state.currentUserEmail = res.current_user_email;
+            if (Array.isArray(res.static_admin_emails)) state.staticAdminEmails = res.static_admin_emails;
+            if (res.meta && res.meta.storageSnapshot) {
+              state.storageSnapshot = res.meta.storageSnapshot;
+            }
+            suppressGasAutoSave = true;
+            const cnt = importCsvText(res.csv_text, res.file_name || 'password.csv', false, res.meta || null) || 0;
+            suppressGasAutoSave = false;
+            renderStorageDashboard();
+            if (stEl) stEl.textContent = `${res.file_name || 'password.csv'} (${cnt}명 · ${res.updated_at}) · 주기업 폴더 동기화 중...`;
+
+            // Step 2: 주기업 드라이브 폴더 구조 비동기 병합 (실패해도 CSV/로그인 상태 유지)
+            google.script.run
+              .withSuccessHandler((cRes) => {
+                if (isStaleLoad()) return;
+                if (cRes && cRes.ok && Array.isArray(cRes.companies) && cRes.companies.length > 0) {
+                  const cleanedComps = cRes.companies.map(c => ({
+                    ...c,
+                    name: normalizeCompanyName(c.name),
+                    folderName: String(c.folderName || c.name || '').trim().replace(/\.lnk$/i, '').trim(),
+                  }));
+                  state.mainCompanies = cleanedComps;
+                  if (!cleanedComps.some(m => m.id === state.selectedMainCompanyId)) {
+                    state.selectedMainCompanyId = cleanedComps[0].id;
+                  }
+                  suppressGasAutoSave = true;
+                  importCsvText(res.csv_text, res.file_name || 'password.csv', true, res.meta || null);
+                  suppressGasAutoSave = false;
+                  if (stEl) stEl.textContent = `${res.file_name || 'password.csv'} (${cnt}명 · 주기업 ${cleanedComps.length}개사 · ${res.updated_at})`;
+                } else {
+                  if (stEl) stEl.textContent = `${res.file_name || 'password.csv'} (${cnt}명 · 주기업 ${state.mainCompanies.length}개사 · ${res.updated_at})`;
+                }
+              })
+              .withFailureHandler(() => {
+                if (stEl) stEl.textContent = `${res.file_name || 'password.csv'} (${cnt}명 · 주기업 ${state.mainCompanies.length}개사 · ${res.updated_at})`;
+              })
+              .gasLoadCompaniesFromDrive(Boolean(forceReload));
           })
-          .withFailureHandler(() => {
-            if (isStaleLoad()) return;
-            loadCsvStep(false, 0, []);
+          .withFailureHandler((err) => {
+            if (stEl) stEl.textContent = '연결 오류: ' + String(err && err.message ? err.message : err);
+            showToast('드라이브 연결 오류: ' + String(err && err.message ? err.message : err), 'error');
           })
-          .gasLoadCompaniesFromDrive();
+          .gasLoadMasterCsv();
       }
 
       function gasSaveToDrive() {
@@ -2670,7 +2787,7 @@
           </div>
         `).join('') || '<p class="py-4 text-center text-slate-400">기록된 로그가 없습니다.</p>';
 
-        if (state.activeTab === 'dashboard') renderCharts();
+        if (state.activeTab === 'dashboard') { renderCharts(); renderStorageDashboard(); }
       }
 
       function renderCharts() {
@@ -2711,6 +2828,204 @@
             plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
           }
         });
+      }
+
+
+      function formatStorageBytes(bytes) {
+        const b = Number(bytes || 0);
+        if (!isFinite(b) || b <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let val = b;
+        let idx = 0;
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024;
+          idx++;
+        }
+        return (idx >= 2 ? val.toFixed(2) : val.toFixed(idx === 0 ? 0 : 1)) + ' ' + units[idx];
+      }
+
+      function renderStorageDashboard() {
+        const tbody = document.getElementById('dash-storage-tbody');
+        const badgeEl = document.getElementById('storage-scan-badge');
+        const metaEl = document.getElementById('storage-scan-meta');
+        const quotaTextEl = document.getElementById('storage-drive-quota-text');
+        const quotaBarEl = document.getElementById('storage-drive-quota-bar');
+        const sumTotalEl = document.getElementById('storage-sum-total');
+        const sumBuyerEl = document.getElementById('storage-sum-buyer');
+        const sumPhotoEl = document.getElementById('storage-sum-photo');
+        const sumFilesEl = document.getElementById('storage-sum-files');
+        if (!tbody) return;
+
+        const quota = state.driveQuota || null;
+        if (quota && quotaTextEl && quotaBarEl) {
+          const used = Number(quota.usedBytes || 0);
+          const limit = Number(quota.limitBytes || 0);
+          if (limit > 0) {
+            const pct = Math.min(100, Math.max(0, (used / limit) * 100));
+            quotaTextEl.textContent = `${formatStorageBytes(used)} / ${formatStorageBytes(limit)} (${pct.toFixed(1)}%)`;
+            quotaBarEl.style.width = pct.toFixed(1) + '%';
+            quotaBarEl.className = 'h-full rounded-full transition-all duration-500 ' + (pct >= 85 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-gradient-to-r from-blue-500 to-indigo-600');
+          } else {
+            quotaTextEl.textContent = `${formatStorageBytes(used)} 사용 중`;
+            quotaBarEl.style.width = '10%';
+          }
+        }
+
+        const snap = state.storageSnapshot || null;
+        if (!snap || !Array.isArray(snap.companies) || snap.companies.length === 0) {
+          if (badgeEl) {
+            badgeEl.textContent = '미집계';
+            badgeEl.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold';
+          }
+          if (sumTotalEl) sumTotalEl.textContent = '-';
+          if (sumBuyerEl) sumBuyerEl.textContent = '-';
+          if (sumPhotoEl) sumPhotoEl.textContent = '-';
+          if (sumFilesEl) sumFilesEl.textContent = '-';
+          tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400 text-xs">우측 상단 [스토리지 실시간 스캔] 버튼을 누르면 주기업별 전체 용량을 집계합니다.</td></tr>';
+          return;
+        }
+
+        if (badgeEl) {
+          badgeEl.textContent = snap.truncated ? '부분 집계됨 (개별 갱신 가능)' : '집계 완료';
+          badgeEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-semibold ' + (snap.truncated ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+        }
+        if (metaEl && snap.scannedAt) {
+          metaEl.textContent = `최근 스캔: ${snap.scannedAt} · 구매업체 서류폴더 + 현장사진폴더 통합 집계`;
+        }
+        if (sumTotalEl) sumTotalEl.textContent = formatStorageBytes(snap.totalBytes);
+        if (sumBuyerEl) sumBuyerEl.textContent = formatStorageBytes(snap.totalBuyerBytes);
+        if (sumPhotoEl) sumPhotoEl.textContent = formatStorageBytes(snap.totalPhotoBytes);
+        if (sumFilesEl) sumFilesEl.textContent = Number(snap.totalFiles || 0).toLocaleString() + '개';
+
+        const grandTotal = Math.max(1, Number(snap.totalBytes || 0));
+        tbody.innerHTML = snap.companies.map((c) => {
+          const pct = Math.min(100, ((Number(c.totalBytes || 0) / grandTotal) * 100));
+          const truncTag = c.truncated ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-semibold">부분</span>' : '';
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">
+                ${escapeHtml(c.name || '-')}
+                ${truncTag}
+                <div class="text-[10px] font-normal text-slate-400 sm:hidden mt-0.5">서류 ${formatStorageBytes(c.buyerBytes)} · 사진 ${formatStorageBytes(c.photoBytes)}</div>
+              </td>
+              <td class="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">${formatStorageBytes(c.totalBytes)}</td>
+              <td class="py-2.5 px-3 text-right text-blue-700 hidden sm:table-cell whitespace-nowrap">${formatStorageBytes(c.buyerBytes)}</td>
+              <td class="py-2.5 px-3 text-right text-emerald-700 hidden sm:table-cell whitespace-nowrap">${formatStorageBytes(c.photoBytes)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-600 whitespace-nowrap">${Number(c.totalFiles || 0).toLocaleString()}</td>
+              <td class="py-2.5 px-3">
+                <div class="flex items-center gap-1.5">
+                  <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden min-w-[44px]">
+                    <div class="h-full bg-blue-600 rounded-full" style="width:${pct.toFixed(1)}%"></div>
+                  </div>
+                  <span class="text-[11px] font-semibold text-slate-600 w-9 text-right">${pct.toFixed(0)}%</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-2 text-center">
+                <button type="button" data-rescan-company="${escapeHtml(c.name || '')}" title="${escapeHtml(c.name || '')} 단독 재스캔" class="btn-rescan-one p-1.5 rounded-lg hover:bg-blue-50 text-slate-500 hover:text-blue-600 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.btn-rescan-one').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cname = btn.getAttribute('data-rescan-company') || '';
+            if (cname) gasRunCompanyStorageScan(true, cname);
+          });
+        });
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+
+        const ctxS = document.getElementById('chart-company-storage');
+        if (ctxS && typeof Chart !== 'undefined' && state.activeTab === 'dashboard') {
+          const topList = snap.companies.slice(0, 8);
+          const sLabels = topList.map(c => c.name || '-');
+          const sBuyerMb = topList.map(c => Number(((Number(c.buyerBytes || 0)) / (1024 * 1024)).toFixed(2)));
+          const sPhotoMb = topList.map(c => Number(((Number(c.photoBytes || 0)) / (1024 * 1024)).toFixed(2)));
+          if (chartCompanyStorage) chartCompanyStorage.destroy();
+          chartCompanyStorage = new Chart(ctxS, {
+            type: 'bar',
+            data: {
+              labels: sLabels,
+              datasets: [
+                { label: '서류폴더 (MB)', data: sBuyerMb, backgroundColor: '#2563eb', borderRadius: 4 },
+                { label: '사진폴더 (MB)', data: sPhotoMb, backgroundColor: '#10b981', borderRadius: 4 }
+              ]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { stacked: true, beginAtZero: true },
+                y: { stacked: true }
+              },
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } }
+              }
+            }
+          });
+        }
+      }
+
+      function gasLoadStorageSummaryCached() {
+        if (!isGasEnv()) return;
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res && res.ok) {
+              if (res.driveQuota) state.driveQuota = res.driveQuota;
+              if (res.snapshot) state.storageSnapshot = res.snapshot;
+              renderStorageDashboard();
+            }
+          })
+          .withFailureHandler(() => {})
+          .gasGetCompanyStorageSummary();
+      }
+
+      function gasRunCompanyStorageScan(forceRefresh = true, targetCompanyName = '') {
+        if (!isGasEnv()) {
+          showToast('구글 드라이브 연동(클라우드/PC/모바일) 모드에서 사용 가능합니다.', 'info');
+          return;
+        }
+        if (storageScanInFlight) {
+          showToast('스토리지 스캔이 이미 진행 중입니다.', 'info');
+          return;
+        }
+        storageScanInFlight = true;
+        const btn = document.getElementById('btn-scan-storage');
+        const lbl = document.getElementById('btn-scan-storage-label');
+        const badgeEl = document.getElementById('storage-scan-badge');
+        if (btn) btn.disabled = true;
+        if (lbl) lbl.textContent = targetCompanyName ? `${targetCompanyName} 스캔 중...` : '전체 스캔 중...';
+        if (badgeEl) {
+          badgeEl.textContent = '스캔 중...';
+          badgeEl.className = 'text-[11px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold';
+        }
+        google.script.run
+          .withSuccessHandler((res) => {
+            storageScanInFlight = false;
+            if (btn) btn.disabled = false;
+            if (lbl) lbl.textContent = '스토리지 실시간 스캔';
+            if (res && res.ok) {
+              if (res.driveQuota) state.driveQuota = res.driveQuota;
+              if (res.snapshot) state.storageSnapshot = res.snapshot;
+              saveState();
+              renderStorageDashboard();
+              showToast(targetCompanyName ? `${targetCompanyName} 스토리지 용량이 갱신되었습니다.` : '주기업 전체 스토리지 용량 집계가 완료되었습니다!', 'success');
+            } else {
+              showToast('스토리지 집계 실패: ' + ((res && res.error) || ''), 'error');
+              renderStorageDashboard();
+            }
+          })
+          .withFailureHandler((err) => {
+            storageScanInFlight = false;
+            if (btn) btn.disabled = false;
+            if (lbl) lbl.textContent = '스토리지 실시간 스캔';
+            showToast('스토리지 집계 오류: ' + String(err && err.message ? err.message : err), 'error');
+            renderStorageDashboard();
+          })
+          .gasCalculateCompanyStorage(Boolean(forceRefresh), String(targetCompanyName || ''));
       }
 
       function populateFilterSelects() {
@@ -4490,39 +4805,77 @@
       setTab(state.activeTab || 'dashboard');
       setTimeout(() => checkAppUpdate(false), 1500);
 
+      const btnScanStorage = document.getElementById('btn-scan-storage');
+      if (btnScanStorage) {
+        btnScanStorage.addEventListener('click', () => gasRunCompanyStorageScan(true, ''));
+      }
+
       function bootGasData() {
         document.getElementById('gas-live-bar').classList.remove('hidden');
         document.getElementById('mode-banner').classList.add('hidden');
+        // 1단계: 핵심 password.csv 즉시 로드
         gasLoadFromDrive();
-        gasLoadGoogleCalendars(false);
-        google.script.run.withSuccessHandler((res) => {
-          if (res && res.ok && res.data) {
-            if (res.data.authServerWebUrl) state.authServerWebUrl = res.data.authServerWebUrl;
-            if (res.data.retentionDays) state.activityRetentionDays = Number(res.data.retentionDays);
-            state.activities = Array.isArray(res.data.activities) ? res.data.activities : [];
-            if (Array.isArray(res.data.downloadLinks) && res.data.downloadLinks.length > 0) state.downloadLinks = res.data.downloadLinks;
-            saveState();
-            renderAll();
-          }
-        }).gasLoadActivityData();
+        // 2단계: 동시 요청 폭주(4-way storm) 방지를 위해 450ms 시차 분산 로드
+        setTimeout(() => {
+          gasLoadStorageSummaryCached();
+          google.script.run
+            .withSuccessHandler((res) => {
+              if (res && res.ok && res.data) {
+                if (res.data.authServerWebUrl) state.authServerWebUrl = res.data.authServerWebUrl;
+                if (res.data.retentionDays) state.activityRetentionDays = Number(res.data.retentionDays);
+                state.activities = Array.isArray(res.data.activities) ? res.data.activities : [];
+                if (Array.isArray(res.data.downloadLinks) && res.data.downloadLinks.length > 0) state.downloadLinks = res.data.downloadLinks;
+                saveState();
+                renderAll();
+              }
+            })
+            .withFailureHandler((err) => {
+              console.warn('[Activity Load Warn]', err);
+            })
+            .gasLoadActivityData();
+        }, 450);
+        // 3단계: 캘린더 목록 비동기 시차 로드
+        setTimeout(() => {
+          try { gasLoadGoogleCalendars(false); } catch (_) {}
+        }, 900);
       }
 
       document.getElementById('form-admin-lock').addEventListener('submit', (e) => {
         e.preventDefault();
         const pw = document.getElementById('input-admin-lock-pw').value;
         const errEl = document.getElementById('admin-lock-err');
+        const submitBtn = e.target.querySelector('button[type="submit"]');
         errEl.classList.add('hidden');
         if (!isGasEnv()) return;
-        google.script.run.withSuccessHandler((res) => {
-          if (res && res.ok) {
-            try { sessionStorage.setItem('audoc_admin_unlocked', '1'); } catch (_) {}
-            document.getElementById('modal-admin-lock').classList.add('hidden');
-            bootGasData();
-          } else {
-            errEl.textContent = (res && res.error) || '비밀번호가 일치하지 않습니다.';
-            errEl.classList.remove('hidden');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.dataset.origText = submitBtn.textContent;
+          submitBtn.textContent = '인증 확인 중...';
+        }
+        const restoreBtn = () => {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitBtn.dataset.origText || '인증 접속';
           }
-        }).gasVerifyAdminPassword(pw);
+        };
+        google.script.run
+          .withSuccessHandler((res) => {
+            restoreBtn();
+            if (res && res.ok) {
+              try { sessionStorage.setItem('audoc_admin_unlocked', '1'); } catch (_) {}
+              document.getElementById('modal-admin-lock').classList.add('hidden');
+              bootGasData();
+            } else {
+              errEl.textContent = (res && res.error) || '비밀번호가 일치하지 않습니다.';
+              errEl.classList.remove('hidden');
+            }
+          })
+          .withFailureHandler((err) => {
+            restoreBtn();
+            errEl.textContent = '서버 연결 지연/오류: ' + String(err && err.message ? err.message : err) + ' (다시 시도해 주세요)';
+            errEl.classList.remove('hidden');
+          })
+          .gasVerifyAdminPassword(pw);
       });
 
       if (isGasEnv()) {

@@ -45,8 +45,8 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "audoc_auth.db"
 STATIC_INDEX = BASE_DIR / "static" / "index.html"
 
-APP_VERSION = "4.6.1"
-APP_BUILD_DATE = "2027-01-01"
+APP_VERSION = "4.7.0"
+APP_BUILD_DATE = "2027-01-02"
 
 app = FastAPI(title="오독인증서버 (AuDoc Auth Server)", version=APP_VERSION)
 app.add_middleware(
@@ -60,8 +60,10 @@ app.add_middleware(
 
 @contextmanager
 def get_db():
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(DB_PATH), timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 10000;")
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
         yield conn
@@ -1090,6 +1092,27 @@ def _call_gas_bridge_post(conn: sqlite3.Connection, payload: dict[str, Any], tim
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
+
+
+@app.get("/api/v1/health")
+def health_check():
+    with get_db() as conn:
+        user_cnt = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return {"ok": True, "status": "healthy", "version": APP_VERSION, "users": user_cnt}
+
+
+@app.get("/api/v1/storage/summary")
+def storage_summary(refresh: bool = False):
+    with get_db() as conn:
+        try:
+            fn = "gasCalculateCompanyStorage" if refresh else "gasGetCompanyStorageSummary"
+            args = [True, ""] if refresh else []
+            res = _call_gas_bridge_post(conn, {"action": "rpc", "fn": fn, "args": args}, timeout=45 if refresh else 15)
+            if res.get("ok") and isinstance(res.get("result"), dict):
+                return res["result"]
+            return res
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
 @app.get("/api/v1/system/version")
 def get_system_version():

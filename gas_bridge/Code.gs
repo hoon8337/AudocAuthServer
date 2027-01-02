@@ -10,9 +10,12 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.6.6";
+const APP_VERSION = "4.7.0";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
-const APP_BUILD_DATE = "2027-01-01";
+const APP_BUILD_DATE = "2027-01-02";
+const COMPANIES_CACHE_TTL_SEC = 180;
+const STORAGE_MAX_SCAN_MS = 22000;
+const STORAGE_MAX_DEPTH = 12;
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
 const DEPLOY_INSTALL_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // G:\내 드라이브\10.Program\13.AuDoc_Auth_Server (PC/모바일 최종 설치·패치 통합 폴더)
 const VERSION_MANIFEST_FILENAME = "version_manifest.json";
@@ -37,6 +40,15 @@ function doGet(e) {
   if (action === "check_update") {
     const cv = (e && e.parameter && e.parameter.client_version) ? String(e.parameter.client_version) : "";
     return jsonOut_(gasCheckAppUpdate(cv));
+  }
+  if (action === "health" || action === "ping") {
+    return jsonOut_({
+      ok: true,
+      status: "healthy",
+      app_version: APP_VERSION,
+      build_date: APP_BUILD_DATE,
+      server_time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+    });
   }
   if (action === "checkPcAppUpdate") {
     const cv = (e && e.parameter && e.parameter.currentVersion) ? String(e.parameter.currentVersion) : "";
@@ -137,19 +149,28 @@ function gasSaveMasterCsv(csvText, metaObj) {
     if (!clean.trim() || clean.indexOf("\uFFFD") >= 0) {
       throw new Error("CSV 데이터 손상 또는 빈 파일이 감지되어 저장을 중단했습니다.");
     }
-    const prevCsvText = readMasterCsvText_();
-    const prevMeta = readAuthMeta_();
-    const mergedMeta = mergeAuthMeta_(prevMeta, metaObj);
+    let prevCsvText = "";
+    let prevMeta = null;
+    let mergedMeta = null;
+    withScriptLock_(function () {
+      prevCsvText = readMasterCsvText_();
+      prevMeta = readAuthMeta_();
+      mergedMeta = mergeAuthMeta_(prevMeta, metaObj);
 
-    backupMasterCsv_();
-    saveMasterCsvText_(clean);
-    if (metaObj && typeof metaObj === "object") {
-      writeAuthMeta_(mergedMeta);
-    }
+      backupMasterCsv_();
+      saveMasterCsvText_(clean);
+      if (metaObj && typeof metaObj === "object") {
+        writeAuthMeta_(mergedMeta);
+      }
+    }, 10000);
 
     let calendarSync = { enabled: false, api_ready: isCalendarApiReady_(), granted: [], revoked: [], skipped: [], errors: [] };
-    if (mergedMeta.calendarSyncEnabled !== false) {
-      calendarSync = syncCalendarPermissionsFromCsvDiff_(prevCsvText, clean, prevMeta, mergedMeta);
+    if (mergedMeta && mergedMeta.calendarSyncEnabled !== false) {
+      try {
+        calendarSync = syncCalendarPermissionsFromCsvDiff_(prevCsvText, clean, prevMeta, mergedMeta);
+      } catch (calErr) {
+        calendarSync.errors.push({ email: "calendar_sync", error: String(calErr) });
+      }
     }
 
     return {
@@ -360,9 +381,22 @@ function gasSyncUserCalendarMatrix(email, userMatrixMap, metaObj) {
  * - 'A.선임서류', 'B.계약서...' 등 숫자로 시작하지 않는 폴더는 자동 제외
  * - '1.로터스커넥션' 같은 구글 드라이브 바로가기(shortcut)도 대상 폴더로 자동 추적
  */
-function gasLoadCompaniesFromDrive() {
+function gasLoadCompaniesFromDrive(forceRefresh) {
   try {
     assertAdmin_();
+    const cacheKey = "audoc_drive_companies_v470";
+    if (!forceRefresh) {
+      try {
+        const cached = CacheService.getScriptCache().get(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.ok && Array.isArray(parsed.companies)) {
+            parsed.from_cache = true;
+            return parsed;
+          }
+        }
+      } catch (ce) {}
+    }
     const root = DriveApp.getFolderById(BUYER_ROOT_FOLDER_ID);
     const companies = [];
     const seenIds = {};
@@ -370,24 +404,26 @@ function gasLoadCompaniesFromDrive() {
     const readSubFolders_ = function (targetFolder) {
       const subs = [];
       const seenSub = {};
-      // 1) 일반 하위 폴더
-      const subIt = targetFolder.getFolders();
-      while (subIt.hasNext()) {
-        const sf = subIt.next();
-        const sn = String(sf.getName() || "").trim();
-        if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
-        if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
-      }
-      // 2) 하위 바로가기 폴더도 포함
-      const subFileIt = targetFolder.getFiles();
-      while (subFileIt.hasNext()) {
-        const f = subFileIt.next();
-        if (f.getMimeType() === "application/vnd.google-apps.shortcut") {
-          const sn = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
+      try {
+        const subIt = targetFolder.getFolders();
+        while (subIt.hasNext()) {
+          const sf = subIt.next();
+          const sn = String(sf.getName() || "").trim();
           if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
           if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
         }
-      }
+      } catch (e1) {}
+      try {
+        const subFileIt = targetFolder.getFiles();
+        while (subFileIt.hasNext()) {
+          const f = subFileIt.next();
+          if (f.getMimeType() === "application/vnd.google-apps.shortcut") {
+            const sn = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
+            if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
+            if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
+          }
+        }
+      } catch (e2) {}
       subs.sort(function (a, b) { return a.localeCompare(b, "ko", { numeric: true }); });
       return subs;
     };
@@ -456,11 +492,19 @@ function gasLoadCompaniesFromDrive() {
       return a.name.localeCompare(b.name, "ko", { numeric: true });
     });
 
-    return {
+    const resObj = {
       ok: true,
       companies: companies,
       updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      from_cache: false,
     };
+    try {
+      const jsonStr = JSON.stringify(resObj);
+      if (jsonStr.length < 95000) {
+        CacheService.getScriptCache().put(cacheKey, jsonStr, COMPANIES_CACHE_TTL_SEC);
+      }
+    } catch (ce) {}
+    return resObj;
   } catch (err) {
     return { ok: false, error: String(err) };
   }
@@ -605,13 +649,15 @@ function handleBotCommand_(body) {
     }
     if (!updated) {
       rows.push([
-        uid, col1, isEmail ? "" : (limitDays || memo), "", "", "", "", "",
+        uid, col1, isEmail ? "" : limitDays, "", "", "", "", "",
         body.perm_admin ? "1" : "", body.perm_auto ? "1" : "", "1", "", "", ""
       ]);
     }
     const nextCsvText = serializeCsvRows_(rows);
-    backupMasterCsv_();
-    saveMasterCsvText_(nextCsvText);
+    withScriptLock_(function () {
+      backupMasterCsv_();
+      saveMasterCsvText_(nextCsvText);
+    }, 8000);
     const calSync = (meta.calendarSyncEnabled !== false)
       ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
@@ -625,8 +671,10 @@ function handleBotCommand_(body) {
     });
     if (nextRows.length === rows.length) return { ok: false, error: "not_found" };
     const nextCsvText = serializeCsvRows_(nextRows);
-    backupMasterCsv_();
-    saveMasterCsvText_(nextCsvText);
+    withScriptLock_(function () {
+      backupMasterCsv_();
+      saveMasterCsvText_(nextCsvText);
+    }, 8000);
     const calSync = (meta.calendarSyncEnabled !== false)
       ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
@@ -647,8 +695,10 @@ function handleBotCommand_(body) {
     }
     if (!found) return { ok: false, error: "not_found" };
     const nextCsvText = serializeCsvRows_(rows);
-    backupMasterCsv_();
-    saveMasterCsvText_(nextCsvText);
+    withScriptLock_(function () {
+      backupMasterCsv_();
+      saveMasterCsvText_(nextCsvText);
+    }, 8000);
     const calSync = (meta.calendarSyncEnabled !== false)
       ? syncCalendarPermissionsFromCsvDiff_(prevCsvText, nextCsvText, meta, meta)
       : { enabled: false };
@@ -701,32 +751,51 @@ function doPost(e) {
       return jsonOut_(handleSingleCalendarAclSync_(body));
     }
 
-    // 외부 클라이언트(오독 PC / 포탈 / 캠프로)에서 활동 이력 기록
-    if (body.action === "record_activity") {
-      const db = readActivityDb_();
-      if (!Array.isArray(db.activities)) db.activities = [];
-      db.activities.unshift({
-        id: "act_" + new Date().getTime(),
-        time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
-        username: String(body.username || "").trim(),
-        main_company: String(body.main_company || "").trim(),
-        activity_type: String(body.activity_type || "login").trim(),
-        client_app: String(body.client_app || "audoc_pc").trim(),
-        target_name: String(body.target_name || "").trim(),
-        item_count: Number(body.item_count || 1),
-        detail: String(body.detail || "").trim(),
+    // 헬스체크 (PC 앱 / 모바일 APK / PWA / 연동 클라이언트 연결 확인)
+    if (body.action === "health" || body.action === "ping") {
+      return jsonOut_({
+        ok: true,
+        status: "healthy",
+        app_version: APP_VERSION,
+        build_date: APP_BUILD_DATE,
+        server_time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
       });
-      if (db.activities.length > 1000) db.activities = db.activities.slice(0, 1000);
-      writeActivityDb_(db);
+    }
+
+    // 외부 클라이언트(오독 PC / 포탈 / 캠프로 / 로터스봇)에서 활동 이력 기록 (ScriptLock 보호)
+    if (body.action === "record_activity") {
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(4000)) {
+        // 로그인·촬영 흐름 차단 방지를 위해 락 경합 시 조용히 성공 반환
+        return jsonOut_({ ok: true, busy: true });
+      }
+      try {
+        const db = readActivityDb_();
+        if (!Array.isArray(db.activities)) db.activities = [];
+        db.activities.unshift({
+          id: "act_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000),
+          time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+          username: String(body.username || "").trim(),
+          main_company: String(body.main_company || "").trim(),
+          activity_type: String(body.activity_type || "login").trim(),
+          client_app: String(body.client_app || "audoc_pc").trim(),
+          target_name: String(body.target_name || "").trim(),
+          item_count: Number(body.item_count || 1),
+          detail: String(body.detail || "").trim(),
+        });
+        if (db.activities.length > 1000) db.activities = db.activities.slice(0, 1000);
+        writeActivityDb_(db);
+      } finally {
+        lock.releaseLock();
+      }
       return jsonOut_({ ok: true });
     }
 
-    assertAdmin_();
-    if (body.action === "save_csv" && typeof body.csv_text === "string") {
-      return jsonOut_(gasSaveMasterCsv(body.csv_text, body.meta || null));
-    }
+    // 외부 연동 클라이언트(오독 PC / 포탈 / 캠프로 / 로터스봇) 계정 상태 조회
     if (body.action === "verify_client") {
+      verifyBotKey_(body);
       const uid = String(body.username || "").trim().toLowerCase();
+      if (!uid) return jsonOut_({ ok: false, error: "username_required" });
       const rows = Utilities.parseCsv(readMasterCsvText_());
       for (let i = 2; i < rows.length; i++) {
         if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid) {
@@ -738,6 +807,7 @@ function doPost(e) {
             ? uMetaNow.account_types
             : (uid.indexOf("@") >= 0 ? ["portal", "campro"] : ["audoc_server"]);
           const scopeNow = (metaNow.userAccessScopes && metaNow.userAccessScopes[uid]) ? metaNow.userAccessScopes[uid] : { enabled: false, scopeMode: "all", subCompanies: [], role: "editor", hideDeploy: false, allowedExts: [], nameKeywords: [] };
+          const secStatus = String(rows[i][13] || "").trim();
           return jsonOut_({
             ok: true,
             username: rows[i][0],
@@ -745,11 +815,23 @@ function doPost(e) {
             main_company: multiComps[0] || csvComp,
             main_companies: multiComps,
             access_scope: scopeNow,
-            security_status: String(rows[i][13] || "").trim(),
+            security_status: secStatus,
+            suspended: isSuspendedStatus_(secStatus),
+            limit_days: String(rows[i][2] || "").trim(),
+            expiry_info: String(rows[i][3] || "").trim(),
+            perm_admin: String(rows[i][8] || "").trim() === "1",
+            perm_auto: String(rows[i][9] || "").trim() === "1",
+            perm_user: String(rows[i][10] || "").trim() === "1",
+            perm_bookbinding: String(rows[i][12] || "").trim() === "1",
           });
         }
       }
       return jsonOut_({ ok: false, error: "not_found" });
+    }
+
+    assertAdmin_();
+    if (body.action === "save_csv" && typeof body.csv_text === "string") {
+      return jsonOut_(gasSaveMasterCsv(body.csv_text, body.meta || null));
     }
     return jsonOut_({ ok: false, error: "unknown_action" });
   } catch (err) {
@@ -1828,13 +1910,49 @@ function pruneActivitiesByDays_(list, retentionDays) {
     .slice(0, 5000);
 }
 
+function withScriptLock_(fn, waitMs) {
+  const lock = LockService.getScriptLock();
+  const locked = lock.tryLock(Number(waitMs || 8000));
+  if (!locked) {
+    throw new Error("다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요.");
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function normalizeActivityRecord_(a) {
+  if (!a || typeof a !== "object") return null;
+  const rawTime = String(a.time || a.timestamp || "").trim();
+  const rawApp = String(a.client_app || a.app || "audoc_pc").trim();
+  const rawType = String(a.activity_type || a.action || "other").trim();
+  const rawTarget = String(a.target_name || a.target || "").trim();
+  const rawCount = Number(a.item_count != null ? a.item_count : (a.count != null ? a.count : 1)) || 1;
+  return {
+    id: String(a.id || ("act_" + rawTime + "_" + rawTarget)),
+    time: rawTime,
+    username: String(a.username || "").trim(),
+    main_company: String(a.main_company || "").trim(),
+    activity_type: rawType,
+    client_app: rawApp,
+    target_name: rawTarget,
+    item_count: rawCount,
+    detail: String(a.detail || "").trim(),
+  };
+}
+
 function readActivityDb_() {
   const parent = getMasterParentFolder_();
   const it = parent.getFilesByName(ACTIVITY_DB_FILENAME);
   if (!it.hasNext()) return { activities: [], downloadLinks: null };
   try {
     const parsed = JSON.parse(it.next().getBlob().getDataAsString("UTF-8"));
-    if (parsed && Array.isArray(parsed.activities)) parsed.activities = pruneActivitiesByDays_(parsed.activities, parsed.retentionDays || ACTIVITY_RETENTION_DAYS);
+    if (parsed && Array.isArray(parsed.activities)) {
+      const normalized = parsed.activities.map(normalizeActivityRecord_).filter(Boolean);
+      parsed.activities = pruneActivitiesByDays_(normalized, parsed.retentionDays || ACTIVITY_RETENTION_DAYS);
+    }
     return parsed;
   } catch (e) {
     return { activities: [], downloadLinks: null };
@@ -1855,6 +1973,7 @@ function readAuthMeta_() {
     userAccessScopes: {},
     clientLinks: {},
     adminEmails: [],
+    storageSnapshot: null,
   };
   if (!it.hasNext()) return fallback;
   try {
@@ -1871,6 +1990,7 @@ function readAuthMeta_() {
         userAccessScopes: normalizeUserAccessScopes_(parsed.userAccessScopes),
         clientLinks: normalizeClientLinks_(parsed.clientLinks),
         adminEmails: normalizeAdminEmailList_(parsed.adminEmails),
+        storageSnapshot: (parsed.storageSnapshot && typeof parsed.storageSnapshot === "object") ? parsed.storageSnapshot : null,
       };
     }
     return fallback;
@@ -1891,6 +2011,7 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     userAccessScopes: {},
     clientLinks: {},
     adminEmails: [],
+    storageSnapshot: null,
   };
   if (!nextObj || typeof nextObj !== "object") return base;
   return {
@@ -1920,6 +2041,9 @@ function mergeAuthMeta_(prevMeta, nextObj) {
     adminEmails: Array.isArray(nextObj.adminEmails)
       ? normalizeAdminEmailList_(nextObj.adminEmails)
       : normalizeAdminEmailList_(base.adminEmails),
+    storageSnapshot: (nextObj.storageSnapshot && typeof nextObj.storageSnapshot === "object")
+      ? nextObj.storageSnapshot
+      : (base.storageSnapshot || null),
   };
 }
 
@@ -1938,6 +2062,7 @@ function writeAuthMeta_(obj) {
     userAccessScopes: normalizeUserAccessScopes_(obj && obj.userAccessScopes),
     clientLinks: normalizeClientLinks_(obj && obj.clientLinks),
     adminEmails: normalizeAdminEmailList_(obj && obj.adminEmails),
+    storageSnapshot: (obj && obj.storageSnapshot && typeof obj.storageSnapshot === "object") ? obj.storageSnapshot : null,
   };
   const text = JSON.stringify(safeObj, null, 2);
   if (it.hasNext()) {
@@ -1993,6 +2118,293 @@ function jsonOut_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+
+// =========================================================================
+// v4.7.0: 주기업 전체 스토리지 사용량 집계 엔진 (서류 + 사진 통합, 타임아웃 방어)
+// =========================================================================
+
+function getDriveAccountQuotaSafe_() {
+  let used = 0;
+  let limit = 0;
+  try { used = Number(DriveApp.getStorageUsed() || 0); } catch (e) {}
+  try { limit = Number(DriveApp.getStorageLimit() || 0); } catch (e) {}
+  return { usedBytes: used, limitBytes: limit };
+}
+
+function listTopCompanyFolders_(rootFolderId) {
+  const result = [];
+  const seen = {};
+  try {
+    const root = DriveApp.getFolderById(rootFolderId);
+    const fIt = root.getFolders();
+    while (fIt.hasNext()) {
+      const f = fIt.next();
+      const rawName = String(f.getName() || "").trim();
+      if (!rawName || rawName.charAt(0) === "_" || rawName.charAt(0) === ".") continue;
+      const fid = f.getId();
+      if (seen[fid]) continue;
+      seen[fid] = true;
+      result.push({ rawName: rawName, cleanName: normalizeCompanyNameClean_(rawName), key: normalizeCompanyKey_(rawName), folder: f, folderId: fid, isShortcut: false });
+    }
+    const scIt = root.getFiles();
+    while (scIt.hasNext()) {
+      const f = scIt.next();
+      if (f.getMimeType() !== "application/vnd.google-apps.shortcut") continue;
+      const rawName = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
+      if (!rawName || rawName.charAt(0) === "_" || rawName.charAt(0) === ".") continue;
+      try {
+        const targetId = f.getTargetId();
+        if (!targetId || seen[targetId]) continue;
+        const tf = DriveApp.getFolderById(targetId);
+        seen[targetId] = true;
+        result.push({ rawName: rawName, cleanName: normalizeCompanyNameClean_(rawName), key: normalizeCompanyKey_(rawName), folder: tf, folderId: targetId, isShortcut: true });
+      } catch (scErr) {}
+    }
+  } catch (err) {}
+  return result;
+}
+
+function scanFolderStorageRecursive_(rootFolder, deadlineMs, visitedIds) {
+  let bytes = 0;
+  let files = 0;
+  let folders = 0;
+  let truncated = false;
+  const queue = [{ folder: rootFolder, depth: 0 }];
+
+  while (queue.length > 0) {
+    if (new Date().getTime() >= deadlineMs) {
+      truncated = true;
+      break;
+    }
+    const cur = queue.shift();
+    if (!cur || !cur.folder) continue;
+    let fid = "";
+    try { fid = cur.folder.getId(); } catch (e) { continue; }
+    if (visitedIds[fid]) continue;
+    visitedIds[fid] = true;
+
+    try {
+      const fIt = cur.folder.getFiles();
+      while (fIt.hasNext()) {
+        if (new Date().getTime() >= deadlineMs) {
+          truncated = true;
+          break;
+        }
+        const file = fIt.next();
+        const mime = file.getMimeType();
+        if (mime === "application/vnd.google-apps.shortcut") {
+          if (cur.depth < STORAGE_MAX_DEPTH) {
+            try {
+              const tMime = file.getTargetMimeType ? file.getTargetMimeType() : "";
+              const tId = file.getTargetId();
+              if (tId && !visitedIds[tId] && tMime === "application/vnd.google-apps.folder") {
+                queue.push({ folder: DriveApp.getFolderById(tId), depth: cur.depth + 1 });
+                folders++;
+              }
+            } catch (se) {}
+          }
+          continue;
+        }
+        files++;
+        try {
+          bytes += Number(file.getSize() || 0);
+        } catch (szErr) {}
+      }
+    } catch (fe) {}
+
+    if (truncated) break;
+
+    if (cur.depth < STORAGE_MAX_DEPTH) {
+      try {
+        const subIt = cur.folder.getFolders();
+        while (subIt.hasNext()) {
+          if (new Date().getTime() >= deadlineMs) {
+            truncated = true;
+            break;
+          }
+          const sf = subIt.next();
+          const sfId = sf.getId();
+          if (!visitedIds[sfId]) {
+            queue.push({ folder: sf, depth: cur.depth + 1 });
+            folders++;
+          }
+        }
+      } catch (de) {}
+    }
+  }
+
+  return { bytes: bytes, files: files, folders: folders, truncated: truncated };
+}
+
+function gasGetCompanyStorageSummary() {
+  try {
+    assertAdmin_();
+    const meta = readAuthMeta_();
+    const quota = getDriveAccountQuotaSafe_();
+    const snap = (meta && meta.storageSnapshot && typeof meta.storageSnapshot === "object") ? meta.storageSnapshot : null;
+    return {
+      ok: true,
+      hasSnapshot: Boolean(snap && Array.isArray(snap.companies)),
+      driveQuota: quota,
+      snapshot: snap,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
+  try {
+    assertAdmin_();
+    const targetKey = targetCompanyName ? normalizeCompanyKey_(targetCompanyName) : "";
+    const startedMs = new Date().getTime();
+    const deadlineMs = startedMs + STORAGE_MAX_SCAN_MS;
+    const quota = getDriveAccountQuotaSafe_();
+
+    const buyerEntries = listTopCompanyFolders_(BUYER_ROOT_FOLDER_ID);
+    const photoEntries = listTopCompanyFolders_(PHOTO_ROOT_FOLDER_ID);
+
+    // 주기업 통합 맵 (서류폴더 + 사진폴더)
+    const compMap = {};
+    const ensureComp = function (entry) {
+      const k = entry.key || entry.cleanName;
+      if (!compMap[k]) {
+        compMap[k] = {
+          key: k,
+          name: entry.cleanName || entry.rawName,
+          rawName: entry.rawName,
+          buyerFolders: [],
+          photoFolders: [],
+        };
+      }
+      return compMap[k];
+    };
+
+    buyerEntries.forEach(function (e) {
+      if (!/^\d+\./.test(e.rawName)) return;
+      ensureComp(e).buyerFolders.push(e.folder);
+    });
+    photoEntries.forEach(function (e) {
+      const existing = compMap[e.key];
+      if (existing) {
+        existing.photoFolders.push(e.folder);
+      } else if (/^\d+\./.test(e.rawName)) {
+        ensureComp(e).photoFolders.push(e.folder);
+      }
+    });
+
+    const prevMeta = readAuthMeta_();
+    const prevSnap = (prevMeta && prevMeta.storageSnapshot && Array.isArray(prevMeta.storageSnapshot.companies))
+      ? prevMeta.storageSnapshot
+      : null;
+    const prevByKey = {};
+    if (prevSnap) {
+      prevSnap.companies.forEach(function (c) {
+        if (c && c.key) prevByKey[c.key] = c;
+      });
+    }
+
+    const keys = Object.keys(compMap);
+    const results = [];
+    let anyTruncated = false;
+
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const info = compMap[k];
+
+      // 특정 주기업 단독 갱신 모드인 경우 다른 주기업은 기존 캐시 유지
+      if (targetKey && k !== targetKey) {
+        if (prevByKey[k]) {
+          results.push(prevByKey[k]);
+        } else {
+          results.push({
+            key: k,
+            name: info.name,
+            buyerBytes: 0,
+            buyerFiles: 0,
+            photoBytes: 0,
+            photoFiles: 0,
+            totalBytes: 0,
+            totalFiles: 0,
+            subFolderCount: 0,
+            truncated: false,
+            scannedAt: "",
+          });
+        }
+        continue;
+      }
+
+      const visited = {};
+      let buyerBytes = 0, buyerFiles = 0, photoBytes = 0, photoFiles = 0, subFolders = 0;
+      let compTruncated = false;
+
+      for (let b = 0; b < info.buyerFolders.length; b++) {
+        const r = scanFolderStorageRecursive_(info.buyerFolders[b], deadlineMs, visited);
+        buyerBytes += r.bytes;
+        buyerFiles += r.files;
+        subFolders += r.folders;
+        if (r.truncated) compTruncated = true;
+      }
+      for (let p = 0; p < info.photoFolders.length; p++) {
+        const r = scanFolderStorageRecursive_(info.photoFolders[p], deadlineMs, visited);
+        photoBytes += r.bytes;
+        photoFiles += r.files;
+        subFolders += r.folders;
+        if (r.truncated) compTruncated = true;
+      }
+
+      if (compTruncated) anyTruncated = true;
+      results.push({
+        key: k,
+        name: info.name,
+        buyerBytes: buyerBytes,
+        buyerFiles: buyerFiles,
+        photoBytes: photoBytes,
+        photoFiles: photoFiles,
+        totalBytes: buyerBytes + photoBytes,
+        totalFiles: buyerFiles + photoFiles,
+        subFolderCount: subFolders,
+        truncated: compTruncated,
+        scannedAt: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      });
+    }
+
+    results.sort(function (a, b) { return (b.totalBytes || 0) - (a.totalBytes || 0); });
+
+    const totalBuyerBytes = results.reduce(function (s, c) { return s + (c.buyerBytes || 0); }, 0);
+    const totalPhotoBytes = results.reduce(function (s, c) { return s + (c.photoBytes || 0); }, 0);
+    const totalBytes = totalBuyerBytes + totalPhotoBytes;
+    const totalFiles = results.reduce(function (s, c) { return s + (c.totalFiles || 0); }, 0);
+
+    const snapshot = {
+      scannedAt: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      elapsedMs: new Date().getTime() - startedMs,
+      truncated: anyTruncated,
+      totalBytes: totalBytes,
+      totalBuyerBytes: totalBuyerBytes,
+      totalPhotoBytes: totalPhotoBytes,
+      totalFiles: totalFiles,
+      companies: results,
+    };
+
+    try {
+      withScriptLock_(function () {
+        const freshMeta = readAuthMeta_();
+        freshMeta.storageSnapshot = snapshot;
+        writeAuthMeta_(freshMeta);
+      }, 6000);
+    } catch (saveErr) {}
+
+    return {
+      ok: true,
+      driveQuota: quota,
+      snapshot: snapshot,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
 // =========================================================================
 // GitHub Pages PWA / Windows PC(.exe) 프론트엔드 RPC 브릿지 (화이트리스트)
 // =========================================================================
@@ -2005,7 +2417,6 @@ function handleFrontendRpc_(body) {
     gasVerifyAdminPassword: function (a) { return gasVerifyAdminPassword(a[0]); },
     gasLoadMasterCsv: function () { return gasLoadMasterCsv(); },
     gasSaveMasterCsv: function (a) { return gasSaveMasterCsv(a[0], a[1]); },
-    gasLoadCompaniesFromDrive: function () { return gasLoadCompaniesFromDrive(); },
     gasListGoogleCalendars: function () { return gasListGoogleCalendars(); },
     gasSyncAllCalendarPermissions: function (a) { return gasSyncAllCalendarPermissions(a[0], a[1]); },
     gasSyncUserCalendarMatrix: function (a) { return gasSyncUserCalendarMatrix(a[0], a[1]); },
@@ -2014,6 +2425,9 @@ function handleFrontendRpc_(body) {
     gasScanDriveActivity: function () { return gasScanDriveActivity(); },
     gasSaveAdminAccounts: function (a) { return gasSaveAdminAccounts(a[0]); },
     gasSaveClientLinks: function (a) { return gasSaveClientLinks(a[0]); },
+    gasLoadCompaniesFromDrive: function (a) { return gasLoadCompaniesFromDrive(a[0]); },
+    gasGetCompanyStorageSummary: function () { return gasGetCompanyStorageSummary(); },
+    gasCalculateCompanyStorage: function (a) { return gasCalculateCompanyStorage(a[0], a[1]); },
   };
   if (!allowed[fn]) {
     return { ok: false, error: "허용되지 않은 RPC 함수입니다: " + fn };
