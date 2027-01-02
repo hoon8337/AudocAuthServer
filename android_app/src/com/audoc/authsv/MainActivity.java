@@ -44,7 +44,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
-    private static final String APP_VER = "5.0.1";
+    private static final String APP_VER = "5.0.2";
     private static final String BASE_PWA_URL = "https://hoon8337.github.io/AudocAuthServer/";
     private static final String VERSION_JSON_URL = "https://hoon8337.github.io/AudocAuthServer/version.json";
     private static final int FILE_CHOOSER_REQ = 1001;

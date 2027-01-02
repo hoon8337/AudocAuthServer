@@ -23,7 +23,7 @@ try:
 except Exception:
     webview = None
 
-APP_VERSION = "5.0.1"
+APP_VERSION = "5.0.2"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 PWA_URL = os.environ.get(
     "AUDOC_AUTH_PWA_URL",
@@ -170,9 +170,14 @@ class AuthAppNativeApi:
 
         # CP949 + CRLF 자가 교체 배치 스크립트 (한국어 Windows 경로 깨짐 방지)
         bat_path = Path(tempfile.gettempdir()) / "audoc_auth_self_update.bat"
+        # [v5.0.2] PyInstaller --onefile _MEIPASS2/_PYI_* 환경변수 상속 차단 (재실행 시 Failed to load Python DLL 방지)
         bat_lines = [
             "@echo off",
-            "timeout /t 2 /nobreak >nul",
+            "set _MEIPASS2=",
+            "set _PYI_ARCHIVE_FILE=",
+            "set _PYI_APPLICATION_HOME_DIR=",
+            "set _PYI_SPLASH_IPC=",
+            "timeout /t 3 /nobreak >nul",
             f'move /Y "{new_exe}" "{current_exe}" >nul',
             f'start "" "{current_exe}"',
             'del "%~f0"',
@@ -181,8 +186,10 @@ class AuthAppNativeApi:
 
         def _exit_and_swap() -> None:
             time.sleep(0.8)
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI_"))}
             subprocess.Popen(
                 ["cmd", "/c", str(bat_path)],
+                env=clean_env,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             os._exit(0)

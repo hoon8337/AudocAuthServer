@@ -1,12 +1,12 @@
 {
-  "version": "5.0.1",
+  "version": "5.0.2",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v5.0.1 긴급 핫픽스: PC 화면 왼쪽 사이드바 사라짐 수정(.hidden !important 제거 → 모달/탭 전용 스코프 적용)",
+  "releaseNotes": "v5.0.2: 사진폴더(5.1.PHOTO) 4개 주기업 100% 스토리지 측정 가속(Drive v3 25병렬 + 서류/사진 독립 50초 예산 + RPC 90초 타임아웃)",
   "updatedAt": "2027-01-02 15:00:00",
-  "fileName": "AuDoc_Auth_Server_v5.0.1.exe",
-  "apkFileName": "AuDoc_Auth_Server_v5.0.1.apk",
+  "fileName": "AuDoc_Auth_Server_v5.0.2.exe",
+  "apkFileName": "AuDoc_Auth_Server_v5.0.2.apk",
   "otaEnabled": true,
-  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.1/AuDoc_Auth_Server_v5.0.1.exe",
-  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.1/AuDoc_Auth_Server_v5.0.1.apk"
+  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.2/AuDoc_Auth_Server_v5.0.2.exe",
+  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.2/AuDoc_Auth_Server_v5.0.2.apk"
 }

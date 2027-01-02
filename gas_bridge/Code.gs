@@ -14,7 +14,7 @@ const APP_VERSION = "4.8.2";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-02";
 const COMPANIES_CACHE_TTL_SEC = 180;
-const STORAGE_MAX_SCAN_MS = 45000;
+const STORAGE_MAX_SCAN_MS = 50000;
 const STORAGE_MAX_DEPTH = 12;
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
 const DEPLOY_INSTALL_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // G:\내 드라이브\10.Program\13.AuDoc_Auth_Server (PC/모바일 최종 설치·패치 통합 폴더)
@@ -2446,7 +2446,7 @@ function scanFolderStorageFastV3_(rootFolderId, deadlineMs, visitedIds) {
   const token = ScriptApp.getOAuthToken();
   const headers = { Authorization: "Bearer " + token };
   let currentLevel = [{ id: String(rootFolderId), depth: 0 }];
-  const BATCH_SIZE = 15;
+  const BATCH_SIZE = 25;
 
   while (currentLevel.length > 0) {
     if (new Date().getTime() >= deadlineMs) {
@@ -2719,11 +2719,12 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
       // 서류폴더(1.1.AuDoc 구매업체)와 사진폴더(5.1.PHOTO)에 독립 시간 예산(50%/50%) 배정
       // 서류폴더가 커도 사진폴더 스캔이 절대 0ms로 굶지 않도록 보장
       const compStartMs = new Date().getTime();
-      const totalRemainMs = Math.max(8000, deadlineMs - compStartMs);
+      const totalRemainMs = Math.max(10000, deadlineMs - compStartMs);
       const remainCompanies = targetKey ? 1 : Math.max(1, keys.length - i);
-      const compBudgetMs = targetKey ? totalRemainMs : Math.max(8000, Math.floor(totalRemainMs / remainCompanies));
+      const compBudgetMs = targetKey ? totalRemainMs : Math.max(10000, Math.floor(totalRemainMs / remainCompanies));
       const hasPhotoFolders = info.photoFolders.length > 0;
-      const buyerDeadlineMs = compStartMs + (hasPhotoFolders ? Math.floor(compBudgetMs * 0.5) : compBudgetMs);
+      const buyerDeadlineMs = compStartMs + (hasPhotoFolders ? Math.floor(compBudgetMs * 0.45) : compBudgetMs);
+      // 서류폴더가 일찍 끝나면 남은 전체 시간을 사진폴더(5.1.PHOTO)에 모두 부여!
       const photoDeadlineMs = compStartMs + compBudgetMs;
 
       for (let b = 0; b < info.buyerFolders.length; b++) {
