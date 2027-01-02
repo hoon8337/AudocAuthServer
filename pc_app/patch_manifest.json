@@ -1,12 +1,12 @@
 {
-  "version": "5.0.2",
+  "version": "5.0.3",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v5.0.2: 사진폴더(5.1.PHOTO) 4개 주기업 100% 스토리지 측정 가속(Drive v3 25병렬 + 서류/사진 독립 50초 예산 + RPC 90초 타임아웃)",
+  "releaseNotes": "v5.0.3: 배포폴더 노출 시 허용 확장자 선택(클릭 칩 + 직접 입력) 기능 추가",
   "updatedAt": "2027-01-02 15:00:00",
-  "fileName": "AuDoc_Auth_Server_v5.0.2.exe",
-  "apkFileName": "AuDoc_Auth_Server_v5.0.2.apk",
+  "fileName": "AuDoc_Auth_Server_v5.0.3.exe",
+  "apkFileName": "AuDoc_Auth_Server_v5.0.3.apk",
   "otaEnabled": true,
-  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.2/AuDoc_Auth_Server_v5.0.2.exe",
-  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.2/AuDoc_Auth_Server_v5.0.2.apk"
+  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.3/AuDoc_Auth_Server_v5.0.3.exe",
+  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.3/AuDoc_Auth_Server_v5.0.3.apk"
 }

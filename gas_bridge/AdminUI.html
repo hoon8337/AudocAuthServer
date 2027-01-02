@@ -86,7 +86,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.0.2</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.0.3</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -158,7 +158,7 @@
           </div>
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v5.0.2</span>
+            <span id="header-app-version">v5.0.3</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -193,7 +193,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.0.2</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.0.3</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -1056,14 +1056,34 @@
                 • <b>편집 가능(업로드·수정·삭제)</b> 선택 시 모든 편집 동작이 허용되며, <b>허용 확장자</b>를 입력한 경우에만 해당 확장자로 파일이 통제됩니다.
               </div>
 
-              <!-- 1) 배포폴더 (다운로드 전용 고정) -->
-              <div class="rounded-xl bg-white border border-slate-200 p-2.5 space-y-1.5">
+              <!-- 1) 배포폴더 (다운로드 전용 고정 · 허용 확장자 선택 가능) -->
+              <div id="u-deploy-policy-card" class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-900">
                     <input id="u-deploy-visible" type="checkbox" class="rounded border-slate-400 text-slate-700" checked />
                     <span>📦 배포폴더 노출</span>
                   </label>
                   <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold border border-slate-200">읽기 · 다운로드 전용 고정 (업로드·수정·삭제 불가)</span>
+                </div>
+                <div id="u-deploy-policy-body" class="pt-1.5 border-t border-slate-100 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <label for="u-deploy-exts" class="block text-[11px] font-semibold text-slate-700">허용 확장자 선택 (비우면 전체 허용)</label>
+                    <button type="button" id="btn-u-deploy-exts-clear" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold">전체 허용(비우기)</button>
+                  </div>
+                  <div id="u-deploy-ext-chips" class="flex flex-wrap gap-1.5">
+                    <button type="button" data-deploy-ext="exe" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.exe</button>
+                    <button type="button" data-deploy-ext="apk" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.apk</button>
+                    <button type="button" data-deploy-ext="zip" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.zip</button>
+                    <button type="button" data-deploy-ext="pdf" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.pdf</button>
+                    <button type="button" data-deploy-ext="hwp" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.hwp</button>
+                    <button type="button" data-deploy-ext="hwpx" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.hwpx</button>
+                    <button type="button" data-deploy-ext="xlsx" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.xlsx</button>
+                    <button type="button" data-deploy-ext="docx" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.docx</button>
+                    <button type="button" data-deploy-ext="pptx" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.pptx</button>
+                    <button type="button" data-deploy-ext="jpg" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.jpg</button>
+                    <button type="button" data-deploy-ext="png" class="u-deploy-ext-chip px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold hover:bg-blue-50 transition-colors">.png</button>
+                  </div>
+                  <input id="u-deploy-exts" type="text" placeholder="예: exe, apk, zip, pdf, hwp (비우면 전체 허용)" class="w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs" />
                 </div>
               </div>
 
@@ -1503,7 +1523,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.0.2</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.0.3</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1670,7 +1690,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '5.0.2';
+      const APP_VERSION = '5.0.3';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -5431,7 +5451,10 @@
         syncAdvancedToggleUI();
 
         const deployVis = document.getElementById('u-deploy-visible');
+        const deployExtsEl = document.getElementById('u-deploy-exts');
         if (deployVis) deployVis.checked = sc.deploy ? sc.deploy.visible !== false : true;
+        if (deployExtsEl) deployExtsEl.value = (sc.deploy && Array.isArray(sc.deploy.allowedExts) ? sc.deploy.allowedExts : []).join(', ');
+        syncDeployExtChipsUI();
 
         const buyerVis = document.getElementById('u-buyer-visible');
         const buyerRole = document.getElementById('u-buyer-role');
@@ -5467,7 +5490,7 @@
         if (!enabled) {
           state.userAccessScopes[key] = {
             enabled: false,
-            deploy: { visible: true, role: 'viewer' },
+            deploy: { visible: true, role: 'viewer', allowedExts: [] },
             buyer: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
             photo: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
             scopeMode: 'all',
@@ -5481,6 +5504,7 @@
           return;
         }
         const deployVisible = document.getElementById('u-deploy-visible')?.checked !== false;
+        const deployExts = parseCommaList(document.getElementById('u-deploy-exts')?.value).map(x => x.replace(/^\./, '').toLowerCase());
 
         const buyerVisible = document.getElementById('u-buyer-visible')?.checked !== false;
         const buyerRole = document.getElementById('u-buyer-role')?.value === 'viewer' ? 'viewer' : 'editor';
@@ -5518,7 +5542,7 @@
 
         state.userAccessScopes[key] = {
           enabled: true,
-          deploy: { visible: deployVisible, role: 'viewer' },
+          deploy: { visible: deployVisible, role: 'viewer', allowedExts: deployExts },
           buyer: buyerObj,
           photo: photoObj,
           // 구버전 호환 요약 필드
@@ -5532,6 +5556,46 @@
         };
       }
 
+      function syncDeployExtChipsUI() {
+        const input = document.getElementById('u-deploy-exts');
+        const body = document.getElementById('u-deploy-policy-body');
+        const vis = document.getElementById('u-deploy-visible');
+        if (body && vis) body.classList.toggle('hidden', !vis.checked);
+        const cur = new Set(parseCommaList(input?.value).map(x => x.replace(/^\./, '').toLowerCase()));
+        document.querySelectorAll('.u-deploy-ext-chip').forEach(btn => {
+          const ext = String(btn.getAttribute('data-deploy-ext') || '').toLowerCase();
+          const active = cur.has(ext);
+          btn.classList.toggle('bg-blue-600', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-blue-600', active);
+          btn.classList.toggle('bg-slate-50', !active);
+          btn.classList.toggle('text-slate-700', !active);
+          btn.classList.toggle('border-slate-200', !active);
+        });
+      }
+      document.getElementById('u-deploy-visible')?.addEventListener('change', () => {
+        syncDeployExtChipsUI();
+        syncFolderPolicyVisibilityUI();
+      });
+      document.getElementById('u-deploy-exts')?.addEventListener('input', syncDeployExtChipsUI);
+      document.getElementById('btn-u-deploy-exts-clear')?.addEventListener('click', () => {
+        const el = document.getElementById('u-deploy-exts');
+        if (el) el.value = '';
+        syncDeployExtChipsUI();
+      });
+      document.querySelectorAll('.u-deploy-ext-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ext = String(btn.getAttribute('data-deploy-ext') || '').toLowerCase();
+          const el = document.getElementById('u-deploy-exts');
+          if (!el || !ext) return;
+          const list = parseCommaList(el.value).map(x => x.replace(/^\./, '').toLowerCase());
+          const idx = list.indexOf(ext);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(ext);
+          el.value = list.join(', ');
+          syncDeployExtChipsUI();
+        });
+      });
       document.getElementById('u-buyer-visible')?.addEventListener('change', syncFolderPolicyVisibilityUI);
       document.getElementById('u-photo-visible')?.addEventListener('change', syncFolderPolicyVisibilityUI);
 

@@ -23,7 +23,7 @@ try:
 except Exception:
     webview = None
 
-APP_VERSION = "5.0.2"
+APP_VERSION = "5.0.3"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 PWA_URL = os.environ.get(
     "AUDOC_AUTH_PWA_URL",
