@@ -1,6 +1,6 @@
 """
 오독인증서버 (AuDoc Auth Server) - Windows PC 전용 하이브리드 실행기 (pywebview)
-- v4.7.0: 로그인/접속 안정성 강화 (WebView2 영구 세션 저장소, GAS 자동 재시도, 헬스체크)
+- v4.8.0: 로그인/접속 안정성 강화 (WebView2 영구 세션 저장소, GAS 자동 재시도, 헬스체크)
 - 오독포탈(AuDoc_Drive_Portal.py)과 동일한 자동 업데이트(GitHub Releases CDN 우선 + GAS 청크 폴백 + CP949 CRLF 자가 교체) 지원
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import webview
 
-APP_VERSION = "4.7.0"
+APP_VERSION = "4.8.0"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 PWA_URL = os.environ.get(
     "AUDOC_AUTH_PWA_URL",

@@ -10,7 +10,7 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.7.0";
+const APP_VERSION = "4.8.0";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-02";
 const COMPANIES_CACHE_TTL_SEC = 180;
@@ -26,9 +26,15 @@ const ACTIVITY_DB_FILENAME = "audoc_auth_activity_db.json";
 const AUTH_META_FILENAME = "audoc_auth_meta.json";
 const ACTIVITY_RETENTION_DAYS = 90; // 최근 3개월(90일)만 자동 보관
 const BOT_API_KEY = "LOTUSBOT_SECRET_CHANGE_ME"; // 로터스봇·캠프로 연동용 API 키
-const ADMIN_CONSOLE_PASSWORD = ""; // 웹앱을 "모든 사용자"로 배포할 때 관리자 비밀번호 설정 (예: "123456")
+const ADMIN_CONSOLE_PASSWORD = ""; // (구버전 호환용, v4.8.0부터 이메일 6자리 OTP 보안 로그인 기본 활성화)
+const REQUIRE_ADMIN_LOGIN = true; // v4.8.0: 오독캠·오독포털 동일 6자리 이메일 OTP + 30일 자동 로그인
+const SUPER_ADMIN_EMAILS = [
+  "getstock2005@gmail.com",
+  "getstock2006@gmail.com",
+];
 const ADMIN_EMAILS = [
-  // 추가 관리자를 허용하려면 구글 이메일을 입력하세요. 비워두면 배포자 본인만 허용됩니다.
+  "getstock2005@gmail.com",
+  "getstock2006@gmail.com",
 ];
 
 function doGet(e) {
@@ -60,19 +66,218 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+function normalizeLoginEmail_(raw) {
+  let s = String(raw || "").trim().toLowerCase();
+  if (!s) return "";
+  if (s.indexOf("@") === -1) {
+    s = s + "@gmail.com";
+  }
+  return s;
+}
+
+function isSuperAdminEmail_(email) {
+  const norm = normalizeLoginEmail_(email);
+  if (!norm) return false;
+  return normalizeAdminEmailList_(SUPER_ADMIN_EMAILS).indexOf(norm) !== -1;
+}
+
+function isAllowedAdminEmail_(email, meta) {
+  const norm = normalizeLoginEmail_(email);
+  if (!norm) return false;
+  if (isSuperAdminEmail_(norm)) return true;
+  const allowed = getAllowedAdminEmails_(meta || readAuthMeta_());
+  return allowed.indexOf(norm) !== -1;
+}
+
+function getAdminSessionRecord_(token) {
+  const t = String(token || "").trim();
+  if (!t || t.length < 16) return null;
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty("ADMIN_SESS_" + t);
+    if (!raw) return null;
+    const rec = JSON.parse(raw);
+    if (!rec || !rec.email) return null;
+    const exp = Number(rec.expires_at || 0);
+    if (exp && Date.now() > exp) {
+      PropertiesService.getScriptProperties().deleteProperty("ADMIN_SESS_" + t);
+      return null;
+    }
+    return rec;
+  } catch (_) {
+    return null;
+  }
+}
+
 function gasGetAuthConfig() {
   const meta = readAuthMeta_();
+  const activeEmail = getCurrentActiveUserEmail_();
   return {
     ok: true,
     app_version: APP_VERSION,
     build_date: APP_BUILD_DATE,
+    require_login: Boolean(REQUIRE_ADMIN_LOGIN),
     require_password: Boolean(ADMIN_CONSOLE_PASSWORD && String(ADMIN_CONSOLE_PASSWORD).trim()),
     calendar_api_ready: isCalendarApiReady_(),
-    current_user_email: getCurrentActiveUserEmail_(),
+    current_user_email: activeEmail,
+    is_super_admin: isSuperAdminEmail_(activeEmail),
     owner_email: getEffectiveOwnerEmail_(),
+    super_admin_emails: normalizeAdminEmailList_(SUPER_ADMIN_EMAILS),
     admin_emails: getDynamicAdminEmails_(meta),
     static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
   };
+}
+
+function gasRequestAdminOtp(rawEmail) {
+  try {
+    const email = normalizeLoginEmail_(rawEmail);
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { ok: false, error: "올바른 구글 아이디 또는 이메일 주소를 입력해 주세요." };
+    }
+    const meta = readAuthMeta_();
+    if (!isAllowedAdminEmail_(email, meta)) {
+      return {
+        ok: false,
+        denied: true,
+        email: email,
+        error: "오독인증서버에 등록되지 않은 계정입니다. 최고관리자(getstock2005@gmail.com)에게 관리자 등록을 요청해 주세요.",
+      };
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const cache = CacheService.getScriptCache();
+    cache.put("ADMIN_OTP_" + email, JSON.stringify({ code: code, tries: 0, issued: Date.now() }), 600);
+
+    const isSuper = isSuperAdminEmail_(email);
+    const roleLabel = isSuper ? "최고권한 관리자" : "등록 관리자";
+    const subject = "[오독인증서버] 관리자 로그인 인증번호: " + code;
+    const htmlBody =
+      '<div style="font-family:Pretendard,Apple SD Gothic Neo,Malgun Gothic,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff;">' +
+      '<div style="font-size:12px;font-weight:700;color:#2563eb;letter-spacing:0.8px;">AUDOC AUTH SERVER · SECURITY GATE</div>' +
+      '<h2 style="margin:8px 0 12px;font-size:20px;color:#0f172a;">오독인증서버 로그인 인증번호</h2>' +
+      '<p style="font-size:14px;color:#334155;line-height:1.6;margin:0 0 16px;">요청 계정: <b>' + email + '</b> (' + roleLabel + ')<br/>아래 6자리 인증번호를 10분 이내에 입력해 주세요.</p>' +
+      '<div style="text-align:center;padding:18px;border-radius:12px;background:#eff6ff;border:1.5px solid #bfdbfe;font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;">' + code + '</div>' +
+      '<p style="font-size:12px;color:#64748b;margin:16px 0 0;">본인이 요청하지 않은 경우 이 메일을 무시하세요. 5회 이상 오입력 시 인증번호는 자동 폐기됩니다.</p>' +
+      '</div>';
+    const textBody = "[오독인증서버] 로그인 인증번호: " + code + "\n요청 계정: " + email + " (" + roleLabel + ")\n10분 이내에 입력해 주세요.";
+    MailApp.sendEmail({ to: email, subject: subject, body: textBody, htmlBody: htmlBody });
+
+    return {
+      ok: true,
+      email: email,
+      is_super_admin: isSuper,
+      expires_sec: 600,
+    };
+  } catch (err) {
+    return { ok: false, error: "인증번호 발송 오류: " + String(err && err.message ? err.message : err) };
+  }
+}
+
+function gasVerifyAdminOtp(rawEmail, otpCode, keepLogin) {
+  try {
+    const email = normalizeLoginEmail_(rawEmail);
+    const inputCode = String(otpCode || "").replace(/\s+/g, "").trim();
+    if (!email || !inputCode) {
+      return { ok: false, error: "이메일과 6자리 인증번호를 모두 입력해 주세요." };
+    }
+    const meta = readAuthMeta_();
+    if (!isAllowedAdminEmail_(email, meta)) {
+      return { ok: false, denied: true, email: email, error: "등록되지 않은 관리자 계정입니다." };
+    }
+    const cache = CacheService.getScriptCache();
+    const cacheKey = "ADMIN_OTP_" + email;
+    const raw = cache.get(cacheKey);
+    if (!raw) {
+      return { ok: false, error: "인증번호가 만료되었거나 발급되지 않았습니다. 다시 발급받아 주세요." };
+    }
+    const rec = JSON.parse(raw);
+    if (rec.code !== inputCode) {
+      rec.tries = Number(rec.tries || 0) + 1;
+      if (rec.tries >= 5) {
+        cache.remove(cacheKey);
+        return { ok: false, error: "인증번호 5회 오입력으로 코드가 폐기되었습니다. 새로 발급받아 주세요." };
+      }
+      cache.put(cacheKey, JSON.stringify(rec), 600);
+      return { ok: false, error: "인증번호가 일치하지 않습니다. (" + rec.tries + "/5회)" };
+    }
+    cache.remove(cacheKey);
+
+    const isSuper = isSuperAdminEmail_(email);
+    const days = (keepLogin === false) ? 0.5 : 30;
+    const expiresAt = Date.now() + Math.round(days * 86400000);
+    const token = "au_" + Utilities.getUuid().replace(/-/g, "") + "_" + String(Math.floor(100000 + Math.random() * 900000));
+    const sessObj = {
+      email: email,
+      is_super_admin: isSuper,
+      created_at: Date.now(),
+      expires_at: expiresAt,
+    };
+    PropertiesService.getScriptProperties().setProperty("ADMIN_SESS_" + token, JSON.stringify(sessObj));
+
+    // 로그인 활동 이력 자동 기록 (비차단)
+    try {
+      withScriptLock_(function () {
+        const db = readActivityDb_();
+        const nowStr = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+        db.activities.unshift({
+          id: "act_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          time: nowStr,
+          userId: email,
+          mainCompany: "오독인증서버",
+          type: "login",
+          app: "audoc_auth_server",
+          target: isSuper ? "최고관리자 OTP 로그인" : "등록관리자 OTP 로그인",
+          count: 1,
+          detail: keepLogin === false ? "세션 12시간 유지" : "자동 로그인 30일 유지",
+        });
+        db.activities = pruneActivitiesByDays_(db.activities, db.retentionDays);
+        writeActivityDb_(db);
+      }, 4000);
+    } catch (_) {}
+
+    return {
+      ok: true,
+      token: token,
+      email: email,
+      is_super_admin: isSuper,
+      expires_at: expiresAt,
+      expires_days: days,
+    };
+  } catch (err) {
+    return { ok: false, error: "인증 확인 오류: " + String(err && err.message ? err.message : err) };
+  }
+}
+
+function gasVerifyAdminSession(token) {
+  try {
+    const rec = getAdminSessionRecord_(token);
+    if (!rec) {
+      return { ok: false, reason: "expired_or_missing" };
+    }
+    const meta = readAuthMeta_();
+    if (!isAllowedAdminEmail_(rec.email, meta)) {
+      try { PropertiesService.getScriptProperties().deleteProperty("ADMIN_SESS_" + String(token || "").trim()); } catch (_) {}
+      return { ok: false, denied: true, email: rec.email, reason: "revoked" };
+    }
+    return {
+      ok: true,
+      email: rec.email,
+      is_super_admin: isSuperAdminEmail_(rec.email),
+      expires_at: rec.expires_at,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+function gasLogoutAdminSession(token) {
+  try {
+    const t = String(token || "").trim();
+    if (t) {
+      PropertiesService.getScriptProperties().deleteProperty("ADMIN_SESS_" + t);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 
 function gasGetAdminAccounts() {
@@ -83,6 +288,7 @@ function gasGetAdminAccounts() {
       ok: true,
       owner_email: getEffectiveOwnerEmail_(),
       current_user_email: getCurrentActiveUserEmail_(),
+      super_admin_emails: normalizeAdminEmailList_(SUPER_ADMIN_EMAILS),
       static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
       admin_emails: getDynamicAdminEmails_(meta),
       allowed_all: getAllowedAdminEmails_(meta),
@@ -92,17 +298,30 @@ function gasGetAdminAccounts() {
   }
 }
 
-function gasSaveAdminAccounts(emailList) {
+function gasSaveAdminAccounts(emailList, sessionToken) {
   try {
     assertAdmin_();
+    // 최고관리자(getstock2005@gmail.com, getstock2006@gmail.com) 권한 검증
+    const sess = getAdminSessionRecord_(sessionToken);
+    const callerEmail = (sess && sess.email) ? sess.email : getCurrentActiveUserEmail_();
+    if (callerEmail && !isSuperAdminEmail_(callerEmail)) {
+      return {
+        ok: false,
+        error: "관리자 계정 추가/삭제는 최고권한 관리자(getstock2005@gmail.com, getstock2006@gmail.com)만 가능합니다.",
+      };
+    }
     const prevMeta = readAuthMeta_();
-    const cleaned = normalizeAdminEmailList_(emailList);
+    const superSet = normalizeAdminEmailList_(SUPER_ADMIN_EMAILS);
+    const cleaned = normalizeAdminEmailList_(emailList).filter(function (e) {
+      return superSet.indexOf(e) === -1;
+    });
     prevMeta.adminEmails = cleaned;
     writeAuthMeta_(prevMeta);
     return {
       ok: true,
       owner_email: getEffectiveOwnerEmail_(),
-      current_user_email: getCurrentActiveUserEmail_(),
+      current_user_email: callerEmail || getCurrentActiveUserEmail_(),
+      super_admin_emails: superSet,
       static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
       admin_emails: cleaned,
       allowed_all: getAllowedAdminEmails_(prevMeta),
@@ -2414,6 +2633,10 @@ function handleFrontendRpc_(body) {
   const allowed = {
     gasCheckAppUpdate: function (a) { return gasCheckAppUpdate(a[0]); },
     gasGetAuthConfig: function () { return gasGetAuthConfig(); },
+    gasRequestAdminOtp: function (a) { return gasRequestAdminOtp(a[0]); },
+    gasVerifyAdminOtp: function (a) { return gasVerifyAdminOtp(a[0], a[1], a[2]); },
+    gasVerifyAdminSession: function (a) { return gasVerifyAdminSession(a[0]); },
+    gasLogoutAdminSession: function (a) { return gasLogoutAdminSession(a[0]); },
     gasVerifyAdminPassword: function (a) { return gasVerifyAdminPassword(a[0]); },
     gasLoadMasterCsv: function () { return gasLoadMasterCsv(); },
     gasSaveMasterCsv: function (a) { return gasSaveMasterCsv(a[0], a[1]); },
@@ -2423,7 +2646,7 @@ function handleFrontendRpc_(body) {
     gasLoadActivityData: function () { return gasLoadActivityData(); },
     gasSaveActivityData: function (a) { return gasSaveActivityData(a[0]); },
     gasScanDriveActivity: function () { return gasScanDriveActivity(); },
-    gasSaveAdminAccounts: function (a) { return gasSaveAdminAccounts(a[0]); },
+    gasSaveAdminAccounts: function (a) { return gasSaveAdminAccounts(a[0], a[1]); },
     gasSaveClientLinks: function (a) { return gasSaveClientLinks(a[0]); },
     gasLoadCompaniesFromDrive: function (a) { return gasLoadCompaniesFromDrive(a[0]); },
     gasGetCompanyStorageSummary: function () { return gasGetCompanyStorageSummary(); },

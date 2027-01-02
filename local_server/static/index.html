@@ -39,7 +39,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.7.0</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.8.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -104,9 +104,14 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <div id="header-admin-pill" class="hidden sm:flex items-center gap-1.5 min-h-[38px] px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-semibold">
+            <span id="header-admin-role-icon">👑</span>
+            <span id="header-admin-email-label" class="max-w-[150px] truncate"></span>
+            <button type="button" id="btn-admin-logout" title="로그아웃" class="ml-1 px-1.5 py-0.5 rounded bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-[11px] font-bold transition-colors">로그아웃</button>
+          </div>
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.7.0</span>
+            <span id="header-app-version">v4.8.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -141,7 +146,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.7.0</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.8.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -296,7 +301,7 @@
             </div>
           </div>
 
-          <!-- Main Company Total Storage Usage (v4.7.0) -->
+          <!-- Main Company Total Storage Usage (v4.8.0) -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="min-w-0">
@@ -736,9 +741,9 @@
               <span id="admin-current-user-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">접속 계정 확인 중</span>
             </div>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="input-new-admin-email" type="email" placeholder="관리자로 추가할 구글 이메일 입력 (예: manager@gmail.com)" class="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <input id="input-new-admin-email" type="email" placeholder="추가할 관리자 이메일 입력 (구글·네이버·회사메일 모두 가능)" class="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
               <button type="button" id="btn-add-admin-email" class="min-h-[42px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 shadow-sm">
-                <i data-lucide="user-plus" class="w-4 h-4"></i><span>관리자 구글 계정 추가</span>
+                <i data-lucide="user-plus" class="w-4 h-4"></i><span>관리자 이메일 추가</span>
               </button>
             </div>
             <div id="admin-accounts-list" class="flex flex-wrap gap-2 pt-1"></div>
@@ -1384,22 +1389,58 @@
     </div>
   </div>
 
-  <!-- MODAL: GAS Admin Console Password Lock -->
-  <div id="modal-admin-lock" class="hidden fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 space-y-4">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-          <i data-lucide="lock" class="w-5 h-5"></i>
+  <!-- MODAL: AuDoc Auth Server Security Login Gate (v4.8.0 — DriveCam Pro / AuDoc Portal 동일 6자리 이메일 OTP) -->
+  <div id="modal-admin-lock" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 sm:p-7 space-y-4 border border-slate-200">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-md">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
         </div>
-        <div>
-          <h3 class="text-base font-bold text-slate-900">오독인증서버 관리자 잠금</h3>
-          <p class="text-xs text-slate-500">전체 공개 배포 보호를 위해 비밀번호를 입력하세요.</p>
+        <div class="min-w-0">
+          <div class="text-[10px] font-extrabold tracking-widest text-blue-600 uppercase">AAA SERVER AUTH · ADMIN GATE</div>
+          <h3 class="text-lg font-extrabold text-slate-900 leading-tight">오독인증서버 보안 로그인</h3>
+          <p class="text-xs text-slate-500 mt-0.5">최고관리자 또는 등록된 관리자 이메일 인증</p>
         </div>
       </div>
+
+      <div class="rounded-xl bg-blue-50 border border-blue-200/80 px-3.5 py-2.5 text-xs text-blue-900 leading-relaxed">
+        🔒 <strong>오독캠·오독포털 동일 보안 로그인</strong>: 구글 아이디(예: <code>getstock2005</code>) 또는 최고관리자가 등록한 이메일을 입력하시면 <strong>6자리 인증번호</strong>가 발송됩니다.
+      </div>
+
       <form id="form-admin-lock" class="space-y-3">
-        <input id="input-admin-lock-pw" type="password" required placeholder="관리자 비밀번호 입력" class="w-full min-h-[44px] px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-        <p id="admin-lock-err" class="hidden text-xs text-red-600 font-semibold"></p>
-        <button type="submit" class="w-full min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm">잠금 해제</button>
+        <div>
+          <label for="input-admin-login-email" class="block text-xs font-bold text-slate-700 mb-1">구글 아이디 또는 등록 이메일</label>
+          <input id="input-admin-login-email" type="text" autocomplete="username" required placeholder="예: getstock2005 또는 manager@company.com" class="w-full min-h-[46px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+          <input id="chk-admin-keep-login" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
+          <span>자동 로그인 유지 (30일)</span>
+        </label>
+
+        <button type="button" id="btn-admin-request-otp" class="w-full min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-colors">
+          <span>✉️</span>
+          <span>인증번호 받기</span>
+        </button>
+
+        <div id="admin-otp-step" class="hidden space-y-2.5 pt-3 border-t border-dashed border-slate-200">
+          <label for="input-admin-otp-code" class="block text-xs font-bold text-blue-900">이메일로 받은 6자리 인증번호</label>
+          <input id="input-admin-otp-code" type="tel" inputmode="numeric" maxlength="6" placeholder="000000" class="w-full min-h-[48px] px-3.5 py-2 text-xl tracking-[0.45em] text-center font-extrabold rounded-xl border-2 border-blue-500 bg-white text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <button type="submit" id="btn-admin-verify-otp" class="w-full min-h-[46px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-colors">
+            <span>🔐</span>
+            <span>보안 로그인</span>
+          </button>
+        </div>
+
+        <div id="admin-lock-status" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"></div>
+
+        <div id="admin-lock-denied" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3.5 space-y-1.5">
+          <div class="flex items-center gap-1.5 text-xs font-extrabold text-rose-700">
+            <span>🛡️</span><span>비인가 접근 차단</span>
+          </div>
+          <p id="admin-lock-err" class="text-xs text-rose-700 leading-relaxed"></p>
+          <p class="text-[11px] text-slate-500">관리자 등록 문의: <b>getstock2005@gmail.com</b></p>
+        </div>
       </form>
     </div>
   </div>
@@ -1418,7 +1459,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.7.0</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.8.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1585,7 +1626,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '4.7.0';
+      const APP_VERSION = '4.8.0';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -4840,60 +4881,204 @@
         }, 900);
       }
 
-      document.getElementById('form-admin-lock').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const pw = document.getElementById('input-admin-lock-pw').value;
-        const errEl = document.getElementById('admin-lock-err');
-        const submitBtn = e.target.querySelector('button[type="submit"]');
-        errEl.classList.add('hidden');
-        if (!isGasEnv()) return;
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.dataset.origText = submitBtn.textContent;
-          submitBtn.textContent = '인증 확인 중...';
-        }
-        const restoreBtn = () => {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = submitBtn.dataset.origText || '인증 접속';
+      const ADMIN_SESSION_STORAGE_KEY = 'audoc_auth_admin_session_v1';
+      const SUPER_ADMIN_LIST = ['getstock2005@gmail.com', 'getstock2006@gmail.com'];
+
+      function readStoredAdminSession() {
+        try {
+          const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+          if (!raw) return null;
+          const obj = JSON.parse(raw);
+          if (!obj || !obj.token || !obj.email) return null;
+          if (obj.expires_at && Date.now() > Number(obj.expires_at)) {
+            localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+            return null;
           }
-        };
+          return obj;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function saveStoredAdminSession(sess) {
+        try {
+          localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(sess));
+        } catch (_) {}
+      }
+
+      function clearStoredAdminSession() {
+        try {
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          sessionStorage.removeItem('audoc_admin_unlocked');
+        } catch (_) {}
+      }
+
+      function updateHeaderAdminPill(email, isSuper) {
+        const pill = document.getElementById('header-admin-pill');
+        const iconEl = document.getElementById('header-admin-role-icon');
+        const lblEl = document.getElementById('header-admin-email-label');
+        if (!pill || !lblEl) return;
+        if (email) {
+          state.currentUserEmail = email;
+          state.isSuperAdmin = Boolean(isSuper || SUPER_ADMIN_LIST.includes(String(email).toLowerCase()));
+          if (iconEl) iconEl.textContent = state.isSuperAdmin ? '👑' : '👤';
+          lblEl.textContent = email;
+          lblEl.title = (state.isSuperAdmin ? '[최고권한 관리자] ' : '[등록 관리자] ') + email;
+          pill.classList.remove('hidden');
+          pill.classList.add('sm:flex');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+
+      function showAdminLoginGate(prefillEmail) {
+        const modal = document.getElementById('modal-admin-lock');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        const emailInp = document.getElementById('input-admin-login-email');
+        if (emailInp && prefillEmail) emailInp.value = prefillEmail;
+        if (emailInp) setTimeout(() => emailInp.focus(), 60);
+      }
+
+      function showAdminLockError(msg) {
+        const box = document.getElementById('admin-lock-denied');
+        const errEl = document.getElementById('admin-lock-err');
+        const stEl = document.getElementById('admin-lock-status');
+        if (stEl) stEl.classList.add('hidden');
+        if (errEl) errEl.textContent = msg;
+        if (box) box.classList.remove('hidden');
+      }
+
+      function showAdminLockStatus(msg) {
+        const box = document.getElementById('admin-lock-denied');
+        const stEl = document.getElementById('admin-lock-status');
+        if (box) box.classList.add('hidden');
+        if (stEl) {
+          stEl.textContent = msg;
+          stEl.classList.remove('hidden');
+        }
+      }
+
+      document.getElementById('btn-admin-request-otp')?.addEventListener('click', () => {
+        const emailInp = document.getElementById('input-admin-login-email');
+        const rawEmail = String(emailInp?.value || '').trim();
+        if (!rawEmail) {
+          showAdminLockError('구글 아이디(예: getstock2005) 또는 등록 이메일을 입력해 주세요.');
+          return;
+        }
+        if (!isGasEnv()) {
+          showAdminLockError('인증 서버(GAS)에 연결되어 있지 않습니다.');
+          return;
+        }
+        const btn = document.getElementById('btn-admin-request-otp');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>인증번호 발송 중...</span>'; }
+        const restoreBtn = () => { if (btn) { btn.disabled = false; btn.innerHTML = origHtml; } };
+
         google.script.run
           .withSuccessHandler((res) => {
             restoreBtn();
             if (res && res.ok) {
-              try { sessionStorage.setItem('audoc_admin_unlocked', '1'); } catch (_) {}
-              document.getElementById('modal-admin-lock').classList.add('hidden');
-              bootGasData();
+              if (emailInp && res.email) emailInp.value = res.email;
+              document.getElementById('admin-otp-step')?.classList.remove('hidden');
+              const otpInp = document.getElementById('input-admin-otp-code');
+              if (otpInp) { otpInp.value = ''; setTimeout(() => otpInp.focus(), 60); }
+              showAdminLockStatus(`✅ ${res.email} 로 6자리 인증번호를 발송했습니다. (10분 이내 입력)`);
             } else {
-              errEl.textContent = (res && res.error) || '비밀번호가 일치하지 않습니다.';
-              errEl.classList.remove('hidden');
+              showAdminLockError((res && res.error) || '인증번호 발송에 실패했습니다.');
             }
           })
           .withFailureHandler((err) => {
             restoreBtn();
-            errEl.textContent = '서버 연결 지연/오류: ' + String(err && err.message ? err.message : err) + ' (다시 시도해 주세요)';
-            errEl.classList.remove('hidden');
+            showAdminLockError('서버 연결 오류: ' + String(err && err.message ? err.message : err));
           })
-          .gasVerifyAdminPassword(pw);
+          .gasRequestAdminOtp(rawEmail);
+      });
+
+      document.getElementById('form-admin-lock')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawEmail = String(document.getElementById('input-admin-login-email')?.value || '').trim();
+        const otpCode = String(document.getElementById('input-admin-otp-code')?.value || '').trim();
+        const keepLogin = Boolean(document.getElementById('chk-admin-keep-login')?.checked);
+        if (!otpCode) {
+          document.getElementById('btn-admin-request-otp')?.click();
+          return;
+        }
+        if (!isGasEnv()) return;
+        const submitBtn = document.getElementById('btn-admin-verify-otp');
+        const origHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<span>⏳</span><span>인증 확인 중...</span>'; }
+        const restoreBtn = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = origHtml; } };
+
+        google.script.run
+          .withSuccessHandler((res) => {
+            restoreBtn();
+            if (res && res.ok && res.token) {
+              saveStoredAdminSession({
+                token: res.token,
+                email: res.email,
+                is_super_admin: Boolean(res.is_super_admin),
+                expires_at: res.expires_at,
+              });
+              updateHeaderAdminPill(res.email, res.is_super_admin);
+              document.getElementById('modal-admin-lock')?.classList.add('hidden');
+              bootGasData();
+              showToast(`${res.email} 로그인 완료 (${res.is_super_admin ? '최고권한 관리자' : '등록 관리자'})`, 'success');
+            } else {
+              showAdminLockError((res && res.error) || '인증번호가 일치하지 않습니다.');
+            }
+          })
+          .withFailureHandler((err) => {
+            restoreBtn();
+            showAdminLockError('서버 연결 지연/오류: ' + String(err && err.message ? err.message : err) + ' (다시 시도해 주세요)');
+          })
+          .gasVerifyAdminOtp(rawEmail, otpCode, keepLogin);
+      });
+
+      document.getElementById('btn-admin-logout')?.addEventListener('click', () => {
+        const sess = readStoredAdminSession();
+        clearStoredAdminSession();
+        updateHeaderAdminPill('', false);
+        if (sess && sess.token && isGasEnv()) {
+          try { google.script.run.gasLogoutAdminSession(sess.token); } catch (_) {}
+        }
+        document.getElementById('admin-otp-step')?.classList.add('hidden');
+        document.getElementById('admin-lock-status')?.classList.add('hidden');
+        document.getElementById('admin-lock-denied')?.classList.add('hidden');
+        showAdminLoginGate(sess ? sess.email : '');
+        showToast('로그아웃되었습니다.', 'info');
       });
 
       if (isGasEnv()) {
-        let unlocked = false;
-        try { unlocked = sessionStorage.getItem('audoc_admin_unlocked') === '1'; } catch (_) {}
-        if (unlocked) {
-          bootGasData();
-        } else {
+        const storedSess = readStoredAdminSession();
+        if (storedSess && storedSess.token) {
           google.script.run
-            .withSuccessHandler((cfg) => {
-              if (cfg && cfg.require_password) {
-                document.getElementById('modal-admin-lock').classList.remove('hidden');
-              } else {
+            .withSuccessHandler((res) => {
+              if (res && res.ok && res.email) {
+                saveStoredAdminSession({
+                  token: storedSess.token,
+                  email: res.email,
+                  is_super_admin: Boolean(res.is_super_admin),
+                  expires_at: res.expires_at || storedSess.expires_at,
+                });
+                updateHeaderAdminPill(res.email, res.is_super_admin);
+                document.getElementById('modal-admin-lock')?.classList.add('hidden');
                 bootGasData();
+              } else {
+                clearStoredAdminSession();
+                showAdminLoginGate(storedSess.email || '');
+                if (res && res.denied) {
+                  showAdminLockError('관리자 권한이 회수되었거나 등록되지 않은 계정입니다.');
+                }
               }
             })
-            .withFailureHandler(() => bootGasData())
-            .gasGetAuthConfig();
+            .withFailureHandler(() => {
+              // 일시적 네트워크 지연 시 로그인 화면 표시
+              showAdminLoginGate(storedSess.email || '');
+            })
+            .gasVerifyAdminSession(storedSess.token);
+        } else {
+          showAdminLoginGate('');
         }
       }
       // ── v4.6.1: Sub-company Access Scopes & Branded Client Report Links ──
@@ -5216,42 +5401,53 @@
         if (inp) inp.value = '';
       });
 
-      // ── Admin Google Accounts Management (v4.6.1) ──
+      // ── Admin Accounts Management (v4.8.0: Super Admins getstock2005/2006 + Any Registered Email) ──
       function renderAdminAccountsPanel() {
         const listEl = document.getElementById('admin-accounts-list');
         const curBadge = document.getElementById('admin-current-user-badge');
+        const inpEl = document.getElementById('input-new-admin-email');
+        const addBtn = document.getElementById('btn-add-admin-email');
+        const curEmail = String(state.currentUserEmail || state.ownerEmail || '').trim().toLowerCase();
+        const isSuper = Boolean(state.isSuperAdmin || SUPER_ADMIN_LIST.includes(curEmail) || !isGasEnv());
+
         if (curBadge) {
-          const cur = state.currentUserEmail || state.ownerEmail || '';
-          curBadge.textContent = cur ? `현재 접속: ${cur}` : (isGasEnv() ? '구글 클라우드 관리자' : '로컬/미리보기 모드');
+          curBadge.textContent = curEmail
+            ? `${isSuper ? '👑 최고관리자' : '👤 등록관리자'}: ${curEmail}`
+            : (isGasEnv() ? '구글 클라우드 관리자' : '로컬/미리보기 모드');
+        }
+        if (inpEl) inpEl.disabled = !isSuper;
+        if (addBtn) {
+          addBtn.disabled = !isSuper;
+          addBtn.classList.toggle('opacity-50', !isSuper);
+          addBtn.classList.toggle('cursor-not-allowed', !isSuper);
         }
         if (!listEl) return;
-        const owner = String(state.ownerEmail || '').trim().toLowerCase();
-        const statics = Array.isArray(state.staticAdminEmails) ? state.staticAdminEmails.map(e => String(e).toLowerCase()) : [];
+
+        const supers = SUPER_ADMIN_LIST.slice();
         const dynamics = Array.isArray(state.adminEmails) ? state.adminEmails.map(e => String(e).toLowerCase()) : [];
         const chips = [];
-        if (owner) {
-          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200"><span>${escapeHtml(owner)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">소유자</span></span>`);
-        }
-        statics.forEach(em => {
-          if (em === owner) return;
-          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-200"><span>${escapeHtml(em)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-600 text-white">고정</span></span>`);
+        supers.forEach(em => {
+          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200"><span>👑 ${escapeHtml(em)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">최고관리자</span></span>`);
         });
         dynamics.forEach(em => {
-          if (em === owner || statics.includes(em)) return;
-          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-semibold border border-emerald-200"><span>${escapeHtml(em)}</span><button type="button" data-remove-admin-email="${escapeHtml(em)}" class="text-emerald-600 hover:text-red-600 font-bold ml-0.5" title="관리자 권한 회수">&times;</button></span>`);
+          if (supers.includes(em)) return;
+          const delBtn = isSuper
+            ? `<button type="button" data-remove-admin-email="${escapeHtml(em)}" class="text-emerald-600 hover:text-red-600 font-bold ml-0.5" title="관리자 권한 회수">&times;</button>`
+            : '';
+          chips.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-semibold border border-emerald-200"><span>${escapeHtml(em)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white">허용</span>${delBtn}</span>`);
         });
-        if (chips.length === 0) {
-          listEl.innerHTML = '<p class="text-xs text-slate-400">추가된 관리자 구글 계정이 없습니다. 기본 배포자 계정 외에 함께 관리할 구글 이메일을 추가해 보세요.</p>';
-        } else {
-          listEl.innerHTML = chips.join('');
+        if (!isSuper) {
+          chips.push('<p class="w-full text-[11px] text-amber-700 mt-1">※ 관리자 추가·삭제는 최고권한 관리자(getstock2005@gmail.com, getstock2006@gmail.com)만 가능합니다.</p>');
         }
+        listEl.innerHTML = chips.join('');
       }
 
       function persistAdminAccounts(nextList, actionMsg) {
-        state.adminEmails = Array.from(new Set(nextList.map(x => String(x || '').trim().toLowerCase()).filter(Boolean)));
+        state.adminEmails = Array.from(new Set(nextList.map(x => String(x || '').trim().toLowerCase()).filter(x => x && !SUPER_ADMIN_LIST.includes(x))));
         saveState();
         renderAdminAccountsPanel();
         if (isGasEnv()) {
+          const sess = readStoredAdminSession();
           google.script.run
             .withSuccessHandler((res) => {
               if (res && res.ok) {
@@ -5265,7 +5461,7 @@
               }
             })
             .withFailureHandler((err) => showToast('관리자 계정 저장 오류: ' + String(err), 'error'))
-            .gasSaveAdminAccounts(state.adminEmails);
+            .gasSaveAdminAccounts(state.adminEmails, sess ? sess.token : '');
         } else {
           showToast(actionMsg, 'success');
         }
@@ -5273,14 +5469,15 @@
 
       document.getElementById('btn-add-admin-email')?.addEventListener('click', () => {
         const inp = document.getElementById('input-new-admin-email');
-        const email = String(inp?.value || '').trim().toLowerCase();
+        let email = String(inp?.value || '').trim().toLowerCase();
+        if (email && !email.includes('@')) email = email + '@gmail.com';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          showToast('올바른 구글 이메일 주소를 입력해 주세요.', 'error');
+          showToast('올바른 이메일 주소(또는 구글 아이디)를 입력해 주세요.', 'error');
           return;
         }
         const cur = Array.isArray(state.adminEmails) ? state.adminEmails.slice() : [];
-        if (cur.includes(email) || email === String(state.ownerEmail || '').toLowerCase()) {
-          showToast('이미 관리자로 등록된 구글 계정입니다.', 'info');
+        if (cur.includes(email) || SUPER_ADMIN_LIST.includes(email)) {
+          showToast('이미 관리자로 등록된 계정입니다.', 'info');
           return;
         }
         cur.push(email);
