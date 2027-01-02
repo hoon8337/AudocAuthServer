@@ -1,7 +1,7 @@
 {
-  "version": "4.6.6",
+  "version": "4.7.0",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v4.6.6 폴더별(배포폴더 다운로드전용 · 주기업공유폴더 · 사진공유폴더) 독립 권한·하위기업 격리·확장자 통제 UI/GAS 반영 및 하위기업 미선택 시 신규 하위기업 포함 전체 자동 허용",
-  "updatedAt": "2027-01-02 01:45:00"
+  "releaseNotes": "v4.7.0: 대시보드 주기업 전체 스토리지 사용량(서류+사진 통합) 추가, 인증·로그인 지연/다운 방지(RPC 타임아웃·자동재시도·ScriptLock·SQLite WAL·WebView 크래시복구), 오독/캠프로/오독포탈/로터스봇 4대 연동앱 호환성 3차 검증 완료",
+  "updatedAt": "2027-01-02 15:00:00"
 }
