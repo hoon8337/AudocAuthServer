@@ -1,13 +1,13 @@
 {
-  "version": "5.0.3",
-  "latest_version": "5.0.3",
+  "version": "5.0.4",
+  "latest_version": "5.0.4",
   "ota_enabled": true,
   "build_date": "2027-01-02",
   "updated_at": "2027-01-02",
-  "release_notes": "v5.0.3: 배포폴더 노출 시 허용 확장자 선택(클릭 칩 + 직접 입력) 기능 추가",
-  "releaseNotes": "v5.0.3: 배포폴더 노출 시 허용 확장자 선택(클릭 칩 + 직접 입력) 기능 추가",
-  "pcExeFileName": "AuDoc_Auth_Server_v5.0.3.exe",
-  "apkFileName": "AuDoc_Auth_Server_v5.0.3.apk",
-  "exe_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.3/AuDoc_Auth_Server_v5.0.3.exe",
-  "apk_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.3/AuDoc_Auth_Server_v5.0.3.apk"
+  "release_notes": "v5.0.4: 배포폴더 허용 확장자(deploy.allowedExts) 저장·복원·GAS 정규화 누락 버그 완전 수정",
+  "releaseNotes": "v5.0.4: 배포폴더 허용 확장자(deploy.allowedExts) 저장·복원·GAS 정규화 누락 버그 완전 수정",
+  "pcExeFileName": "AuDoc_Auth_Server_v5.0.4.exe",
+  "apkFileName": "AuDoc_Auth_Server_v5.0.4.apk",
+  "exe_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.4/AuDoc_Auth_Server_v5.0.4.exe",
+  "apk_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.4/AuDoc_Auth_Server_v5.0.4.apk"
 }

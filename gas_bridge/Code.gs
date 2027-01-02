@@ -1320,6 +1320,9 @@ function normalizeUserAccessScopes_(rawScopes) {
     }
 
     const deployVisible = (item.deploy && typeof item.deploy.visible === "boolean") ? item.deploy.visible : (legacyTabs.indexOf("deploy") !== -1);
+    const deployAllowedExts = (item.deploy && Array.isArray(item.deploy.allowedExts))
+      ? item.deploy.allowedExts.map(function (x) { return String(x || "").trim().replace(/^\./, "").toLowerCase(); }).filter(function (v, idx, arr) { return Boolean(v) && arr.indexOf(v) === idx; })
+      : [];
     const buyer = normalizeFolderScopeItem_(
       item.buyer,
       legacyTabs.indexOf("buyer") !== -1,
@@ -1337,14 +1340,14 @@ function normalizeUserAccessScopes_(rawScopes) {
       legacyKws
     );
 
-    const hasCustomRule = !deployVisible || !buyer.visible || !photo.visible
+    const hasCustomRule = !deployVisible || deployAllowedExts.length > 0 || !buyer.visible || !photo.visible
       || buyer.role === "viewer" || photo.role === "viewer"
       || buyer.subCompanies.length > 0 || photo.subCompanies.length > 0
       || buyer.allowedExts.length > 0 || photo.allowedExts.length > 0
       || buyer.nameKeywords.length > 0 || photo.nameKeywords.length > 0;
     const enabled = (typeof item.enabled === "boolean") ? item.enabled : hasCustomRule;
 
-    const effDeploy = { visible: enabled ? deployVisible : true, role: "viewer" };
+    const effDeploy = { visible: enabled ? deployVisible : true, role: "viewer", allowedExts: enabled ? deployAllowedExts : [] };
     const effBuyer = enabled ? buyer : { visible: true, role: "editor", scopeMode: "all", subCompanies: [], allowedExts: [], nameKeywords: [] };
     const effPhoto = enabled ? photo : { visible: true, role: "editor", scopeMode: "all", subCompanies: [], allowedExts: [], nameKeywords: [] };
 
