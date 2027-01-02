@@ -1,6 +1,6 @@
 """
 오독인증서버 (AuDoc Auth Server) - Windows PC 전용 하이브리드 실행기 (pywebview)
-- v4.8.2: 로그인/접속 안정성 강화 (WebView2 영구 세션 저장소, GAS 자동 재시도, 헬스체크)
+- v5.0.0: 로그인/접속 안정성 강화 (WebView2 영구 세션 저장소, GAS 자동 재시도, 헬스체크)
 - 오독포탈(AuDoc_Drive_Portal.py)과 동일한 자동 업데이트(GitHub Releases CDN 우선 + GAS 청크 폴백 + CP949 CRLF 자가 교체) 지원
 """
 
@@ -15,11 +15,15 @@ import tempfile
 import threading
 import time
 import urllib.request
+import webbrowser
 from pathlib import Path
 
-import webview
+try:
+    import webview
+except Exception:
+    webview = None
 
-APP_VERSION = "4.8.2"
+APP_VERSION = "5.0.0"
 APP_TITLE = f"오독인증서버 v{APP_VERSION} (AuDoc Auth Server)"
 PWA_URL = os.environ.get(
     "AUDOC_AUTH_PWA_URL",
@@ -73,7 +77,43 @@ class AuthAppNativeApi:
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
+    @staticmethod
+    def _semver_gt(a: str, b: str) -> bool:
+        try:
+            pa = [int(x) for x in str(a).lstrip("vV").split(".")]
+            pb = [int(x) for x in str(b).lstrip("vV").split(".")]
+            n = max(len(pa), len(pb))
+            pa += [0] * (n - len(pa))
+            pb += [0] * (n - len(pb))
+            return tuple(pa) > tuple(pb)
+        except Exception:
+            return False
+
     def check_pc_update(self) -> dict:
+        # 1) GitHub Pages OTA version.json 우선 조회 (초고속·GAS 무관)
+        try:
+            ver_url = PWA_URL.rstrip("/") + f"/version.json?_t={int(time.time())}"
+            req = urllib.request.Request(ver_url, headers={"User-Agent": f"AuDocAuthServer-OTA/{APP_VERSION}", "Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                vj = json.loads(resp.read().decode("utf-8"))
+            latest = str(vj.get("version") or vj.get("latest_version") or APP_VERSION).lstrip("vV")
+            exe_name = str(vj.get("pcExeFileName") or f"AuDoc_Auth_Server_v{latest}.exe")
+            direct_url = str(vj.get("exe_download_url") or f"https://github.com/hoon8337/AudocAuthServer/releases/download/v{latest}/{exe_name}")
+            res = {
+                "ok": True,
+                "currentVersion": APP_VERSION,
+                "latestVersion": latest,
+                "hasUpdate": self._semver_gt(latest, APP_VERSION),
+                "directDownloadUrl": direct_url,
+                "updatedAt": str(vj.get("updated_at") or vj.get("build_date") or ""),
+                "releaseNotes": str(vj.get("releaseNotes") or vj.get("release_notes") or ""),
+                "otaSource": "github_pages",
+            }
+            self._last_update_info = res
+            return res
+        except Exception:
+            pass
+        # 2) 폴백: GAS 서버 버전 조회
         try:
             res = _post_gas({"action": "checkPcAppUpdate", "currentVersion": APP_VERSION}, timeout=15, retries=2)
             self._last_update_info = res
@@ -161,21 +201,53 @@ def _get_webview_storage_dir() -> str:
     return str(base)
 
 
+def _open_fallback_browser(url: str) -> None:
+    """WebView2 DLL/런타임 미지원 PC에서도 크래시 팝업 없이 Edge/Chrome 독립 앱 창으로 즉시 실행."""
+    candidates = [
+        Path(os.environ.get("PROGRAMFILES(X86)", "")) / "Microsoft/Edge/Application/msedge.exe",
+        Path(os.environ.get("PROGRAMFILES", "")) / "Microsoft/Edge/Application/msedge.exe",
+        Path(os.environ.get("PROGRAMFILES", "")) / "Google/Chrome/Application/chrome.exe",
+        Path(os.environ.get("PROGRAMFILES(X86)", "")) / "Google/Chrome/Application/chrome.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Google/Chrome/Application/chrome.exe",
+    ]
+    for browser_exe in candidates:
+        try:
+            if browser_exe.is_file():
+                subprocess.Popen(
+                    [str(browser_exe), f"--app={url}", "--window-size=1280,840"],
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                return
+        except Exception:
+            continue
+    webbrowser.open(url)
+
+
 def main() -> None:
+    if webview is None:
+        _open_fallback_browser(PWA_URL)
+        return
+
     api = AuthAppNativeApi()
-    win = webview.create_window(
-        APP_TITLE,
-        PWA_URL,
-        width=1280,
-        height=840,
-        min_size=(420, 640),
-        js_api=api,
-    )
-    api.set_window(win)
     try:
-        webview.start(private_mode=False, storage_path=_get_webview_storage_dir())
-    except TypeError:
-        webview.start()
+        win = webview.create_window(
+            APP_TITLE,
+            f"{PWA_URL.rstrip('/')}/?app=pc&ota=1&v={APP_VERSION}&t={int(time.time())}",
+            width=1280,
+            height=840,
+            min_size=(420, 640),
+            js_api=api,
+        )
+        api.set_window(win)
+        try:
+            webview.start(gui="edgechromium", private_mode=False, storage_path=_get_webview_storage_dir())
+        except TypeError:
+            webview.start(gui="edgechromium")
+    except Exception:
+        try:
+            webview.start()
+        except Exception:
+            _open_fallback_browser(PWA_URL)
 
 
 if __name__ == "__main__":

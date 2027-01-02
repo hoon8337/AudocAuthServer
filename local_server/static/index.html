@@ -31,6 +31,47 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-fade-up { animation: fadeSlideUp 0.2s ease-out forwards; }
+
+    /* [v4.9.0] Tailwind CDN 지연/오프라인 시에도 모달 겹침·클릭 불가 완전 차단 */
+    .hidden { display: none !important; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .z-50 { z-index: 50; }
+    .z-30 { z-index: 30; }
+    .z-20 { z-index: 20; }
+    #mobile-nav {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      height: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+    #mobile-nav .mob-nav-btn {
+      min-height: 52px;
+      font-size: 12px;
+      font-weight: 600;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #modal-user .modal-sticky-footer {
+      position: sticky;
+      bottom: 0;
+      background: #ffffff;
+      z-index: 10;
+      box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06);
+    }
+    @media (max-width: 1023px) {
+      /* 모바일 APK 화면 가독성 최적화: 복잡한 PC 전용 배너/보조요소 간소화 */
+      #mode-banner { display: none !important; }
+      #gas-live-bar label { display: none !important; }
+      #gas-live-bar { padding: 10px 12px !important; }
+      #btn-top-downloads, #btn-top-import { display: none !important; }
+      #header-app-version { font-size: 11px; }
+      #btn-top-add-user {
+        min-height: 42px !important;
+        padding: 8px 14px !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+      }
+      main { padding-bottom: 88px !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased min-h-screen overflow-x-hidden">
@@ -44,7 +85,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v4.8.2</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.0.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -116,7 +157,7 @@
           </div>
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v4.8.2</span>
+            <span id="header-app-version">v5.0.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -129,7 +170,7 @@
             <span class="hidden sm:inline">CSV 불러오기</span>
             <span class="sm:hidden">CSV</span>
           </button>
-          <button type="button" id="btn-top-add-user" class="relative z-10 min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors shrink-0">
+          <button type="button" id="btn-top-add-user" onclick="window.__audocOpenAddUser && window.__audocOpenAddUser()" class="relative z-20 min-h-[42px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition-colors shrink-0">
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span>사용자 등록</span>
           </button>
@@ -151,7 +192,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v4.8.2</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.0.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -876,31 +917,19 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation Bar -->
-  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around px-1 h-16 shadow-lg" id="mobile-nav">
-    <button data-tab="dashboard" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[11px] font-medium gap-0.5">
+  <!-- Mobile Bottom Navigation Bar (v4.9.0: 4대 핵심 탭 간편화 · 대형 터치 영역) -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around px-2 h-16 shadow-lg" id="mobile-nav">
+    <button type="button" data-tab="dashboard" onclick="window.__audocSwitchTab && window.__audocSwitchTab('dashboard')" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-xs font-semibold gap-1">
       <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>대시보드</span>
     </button>
-    <button data-tab="users" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[11px] font-medium gap-0.5">
+    <button type="button" data-tab="users" onclick="window.__audocSwitchTab && window.__audocSwitchTab('users')" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-xs font-semibold gap-1">
       <i data-lucide="users" class="w-5 h-5"></i><span>사용자</span>
     </button>
-    <button data-tab="groups" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[11px] font-medium gap-0.5">
-      <i data-lucide="layers" class="w-5 h-5"></i><span>그룹</span>
+    <button type="button" data-tab="companies" onclick="window.__audocSwitchTab && window.__audocSwitchTab('companies')" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-xs font-semibold gap-1">
+      <i data-lucide="building-2" class="w-5 h-5"></i><span>기업관리</span>
     </button>
-    <button data-tab="companies" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[11px] font-medium gap-0.5">
-      <i data-lucide="building-2" class="w-5 h-5"></i><span>기업</span>
-    </button>
-    <button data-tab="clientlinks" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
-      <i data-lucide="link-2" class="w-4 h-4"></i><span>고객링크</span>
-    </button>
-    <button data-tab="activity" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
-      <i data-lucide="activity" class="w-4 h-4"></i><span>활동</span>
-    </button>
-    <button data-tab="downloads" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
-      <i data-lucide="download" class="w-4 h-4"></i><span>앱설치</span>
-    </button>
-    <button data-tab="sync" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-[10px] font-medium gap-0.5">
-      <i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>CSV</span>
+    <button type="button" data-tab="sync" onclick="window.__audocSwitchTab && window.__audocSwitchTab('sync')" class="mob-nav-btn flex flex-col items-center justify-center flex-1 h-full text-xs font-semibold gap-1">
+      <i data-lucide="settings" class="w-5 h-5"></i><span>설정·CSV</span>
     </button>
   </nav>
 
@@ -1162,7 +1191,13 @@
           </div>
         </div>
 
-        <div id="u-quota-section" class="space-y-3 pt-2 border-t border-slate-100">
+        <details id="u-extra-details" class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+          <summary class="px-3.5 py-2.5 text-xs font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
+            <span>상세 제한·권한·보안 설정 (선택 · 클릭해 펼치기)</span>
+            <span class="text-[10px] text-slate-400">PC/고급</span>
+          </summary>
+          <div class="p-3.5 bg-white border-t border-slate-200 space-y-3">
+          <div id="u-quota-section" class="space-y-3">
           <p class="text-xs font-bold text-slate-700">오독Server 사용 한도 (0 = 무제한)</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div>
@@ -1219,9 +1254,12 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-          <button type="button" data-close-modal="modal-user" class="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">취소</button>
-          <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm">저장하기</button>
+          </div>
+        </details>
+
+        <div class="modal-sticky-footer pt-3 pb-1 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="modal-user" onclick="document.getElementById('modal-user').classList.add('hidden')" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">취소</button>
+          <button type="submit" class="min-h-[44px] flex-1 sm:flex-none px-6 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm">저장하기</button>
         </div>
       </form>
     </div>
@@ -1464,7 +1502,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v4.8.2</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.0.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1631,7 +1669,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '4.8.2';
+      const APP_VERSION = '5.0.0';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -2161,32 +2199,71 @@
           }
           const userMetaMap = (metaObj && metaObj.userMeta && typeof metaObj.userMeta === 'object') ? metaObj.userMeta : {};
 
+          const canonicalCompKey = (raw) => {
+            let s = normalizeCompanyName(raw);
+            if (!s) return '';
+            s = s.replace(/\s*\(\s*사진\s*\)\s*$/g, '').trim();
+            s = s.replace(/^\d+[\.\s_\-]+/, '').trim();
+            return s.replace(/\s+/g, '').toLowerCase();
+          };
+
+          const dedupeCompaniesInPlace = () => {
+            const byKey = new Map();
+            const merged = [];
+            (state.mainCompanies || []).forEach(m => {
+              if (!m) return;
+              const cleanName = normalizeCompanyName(m.name || m.folderName || '').replace(/\s*\(\s*사진\s*\)\s*$/g, '').trim();
+              const k = canonicalCompKey(cleanName);
+              if (!k) return;
+              m.name = cleanName;
+              if (m.folderName) m.folderName = String(m.folderName).trim().replace(/\.lnk$/i, '').trim();
+              if (!byKey.has(k)) {
+                byKey.set(k, m);
+                merged.push(m);
+              } else {
+                const prev = byKey.get(k);
+                // 드라이브 정식 폴더(drv_) 우선 유지 + 하위기업 병합
+                const keepDrive = String(m.id || '').startsWith('drv_') && !String(prev.id || '').startsWith('drv_');
+                const target = keepDrive ? m : prev;
+                const donor = keepDrive ? prev : m;
+                const subSet = new Set([...(target.subCompanies || []), ...(donor.subCompanies || [])]);
+                target.subCompanies = Array.from(subSet);
+                if (keepDrive) {
+                  const idx = merged.indexOf(prev);
+                  if (idx >= 0) merged[idx] = target;
+                  byKey.set(k, target);
+                }
+              }
+            });
+            state.mainCompanies = merged;
+          };
+
           if (!preserveExistingCompanies) {
             state.mainCompanies = [];
           } else {
-            // Normalize existing Drive company names (.lnk cleanup)
-            state.mainCompanies.forEach(m => {
-              if (m.name) m.name = normalizeCompanyName(m.name);
-              if (m.folderName) m.folderName = String(m.folderName).trim().replace(/\.lnk$/i, '').trim();
-            });
+            dedupeCompaniesInPlace();
           }
 
+          const hasCanonicalDriveCompanies = preserveExistingCompanies && state.mainCompanies.length > 0;
+
           const findExistingMainComp = (name) => {
-            const clean = normalizeCompanyName(name);
-            if (!clean) return null;
+            const targetKey = canonicalCompKey(name);
+            if (!targetKey) return null;
             return state.mainCompanies.find(
-              m => normalizeCompanyName(m.name) === clean || normalizeCompanyName(m.folderName) === clean
+              m => canonicalCompKey(m.name) === targetKey || canonicalCompKey(m.folderName) === targetKey
             ) || null;
           };
 
           const ensureMainComp = (name) => {
-            const clean = normalizeCompanyName(name);
+            const clean = normalizeCompanyName(name).replace(/\s*\(\s*사진\s*\)\s*$/g, '').trim();
             if (!clean) return '';
             let found = findExistingMainComp(clean);
-            if (!found) {
-              found = { id: 'mc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), folderName: clean, name: clean, contact: '', memo: 'CSV 자동 등록', subCompanies: [] };
-              state.mainCompanies.push(found);
-            }
+            if (found) return found.id;
+            // [v4.9.0] 1.1.AuDoc 구매업체 드라이브 주기업 목록이 로드된 경우 CSV에서 가짜/중복 주기업 절대 생성 금지
+            if (hasCanonicalDriveCompanies) return '';
+            if (clean === '기본 주기업(CSV)') return '';
+            found = { id: 'mc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), folderName: clean, name: clean, contact: '', memo: 'CSV 임시 매칭', subCompanies: [] };
+            state.mainCompanies.push(found);
             return found.id;
           };
 
@@ -2389,11 +2466,19 @@
               .withSuccessHandler((cRes) => {
                 if (isStaleLoad()) return;
                 if (cRes && cRes.ok && Array.isArray(cRes.companies) && cRes.companies.length > 0) {
-                  const cleanedComps = cRes.companies.map(c => ({
-                    ...c,
-                    name: normalizeCompanyName(c.name),
-                    folderName: String(c.folderName || c.name || '').trim().replace(/\.lnk$/i, '').trim(),
-                  }));
+                  const seenCompKeys = new Set();
+                  const cleanedComps = [];
+                  cRes.companies.forEach(c => {
+                    const cname = normalizeCompanyName(c.name).replace(/\s*\(\s*사진\s*\)\s*$/g, '').trim();
+                    const ckey = cname.replace(/^\d+[\.\s_\-]+/, '').replace(/\s+/g, '').toLowerCase();
+                    if (!ckey || seenCompKeys.has(ckey)) return;
+                    seenCompKeys.add(ckey);
+                    cleanedComps.push({
+                      ...c,
+                      name: cname,
+                      folderName: String(c.folderName || c.name || '').trim().replace(/\.lnk$/i, '').trim(),
+                    });
+                  });
                   state.mainCompanies = cleanedComps;
                   if (!cleanedComps.some(m => m.id === state.selectedMainCompanyId)) {
                     state.selectedMainCompanyId = cleanedComps[0].id;
@@ -2772,6 +2857,8 @@
       }
 
       // ── Rendering Functions ──
+      window.__audocSwitchTab = (t) => setTab(t);
+      window.__audocOpenAddUser = () => openUserModal(null);
       function setTab(tabName) {
         state.activeTab = tabName;
         const titles = {
@@ -4743,16 +4830,31 @@
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const vj = await resp.json();
             const lv = String(vj.version || vj.latest_version || APP_VERSION).replace(/^v/i, '');
-            const hasUpd = compareSemverClient(lv, APP_VERSION) > 0;
+            const nativeApkVer = (window.AuDocAndroidOTA && typeof window.AuDocAndroidOTA.getNativeVersion === 'function')
+              ? String(window.AuDocAndroidOTA.getNativeVersion() || '').replace(/^v/i, '')
+              : '';
+            const hasWebUpd = compareSemverClient(lv, APP_VERSION) > 0;
+            const hasNativeApkUpd = Boolean(nativeApkVer && compareSemverClient(lv, nativeApkVer) > 0);
+            const hasUpd = hasWebUpd || hasNativeApkUpd;
+            window.__audocLatestOtaInfo = {
+              version: lv,
+              apkUrl: vj.apk_download_url || `https://github.com/hoon8337/AudocAuthServer/releases/download/v${lv}/${vj.apkFileName || ('AuDoc_Auth_Server_v' + lv + '.apk')}`,
+              hasWebUpd,
+              hasNativeApkUpd,
+              nativeApkVer,
+            };
             renderUpdateUi({
               ok: true,
               latest_version: lv,
               has_update: hasUpd,
               updated_at: vj.updated_at || vj.build_date || APP_BUILD_DATE,
-              release_notes: vj.release_notes || '',
+              release_notes: vj.releaseNotes || vj.release_notes || '',
             });
             if (showToastFeedback) {
-              showToast(hasUpd ? `새 버전 v${lv}이 있습니다! 바로 업데이트하세요.` : `현재 최신 버전(v${APP_VERSION})입니다.`, hasUpd ? 'info' : 'success');
+              const label = hasNativeApkUpd
+                ? `Android APK 새 버전 v${lv}이 있습니다! 버튼 한 번으로 OTA 설치하세요.`
+                : (hasWebUpd ? `새 OTA 버전 v${lv}이 있습니다! 바로 적용하세요.` : `현재 최신 OTA 버전(v${APP_VERSION})입니다.`);
+              showToast(label, hasUpd ? 'info' : 'success');
             }
           } catch (err) {
             renderUpdateUi({ ok: false, error: 'version.json 조회 실패' });
@@ -4846,6 +4948,24 @@
           return;
         }
 
+        // Android APK 네이티브 OTA 브릿지 연동 (새 APK면 앱 내 자동 다운로드·설치, 아니면 웹 UI 즉시 OTA 리로드)
+        if (window.AuDocAndroidOTA) {
+          const ota = window.__audocLatestOtaInfo || {};
+          if (ota.hasNativeApkUpd && ota.apkUrl && typeof window.AuDocAndroidOTA.installUpdate === 'function') {
+            if (pBox) pBox.classList.remove('hidden');
+            if (pTxt) pTxt.textContent = `Android APK v${ota.version} OTA 다운로드 시작 중... 완료되면 설치 화면이 자동으로 열립니다.`;
+            window.AuDocAndroidOTA.installUpdate(ota.apkUrl, ota.version || 'latest');
+            showToast(`v${ota.version} APK OTA 다운로드를 시작했습니다.`, 'success');
+            return;
+          }
+          if (typeof window.AuDocAndroidOTA.reloadLatestWeb === 'function') {
+            if (pBox) pBox.classList.remove('hidden');
+            if (pTxt) pTxt.textContent = '최신 OTA 화면을 즉시 불러오는 중...';
+            window.AuDocAndroidOTA.reloadLatestWeb();
+            return;
+          }
+        }
+
         // GAS / WebApp / APK WebView: 캐시 비우고 최신 버전 즉시 리로드
         if (pBox) pBox.classList.remove('hidden');
         if (pTxt) pTxt.textContent = '최신 화면으로 즉시 업데이트 중...';
@@ -4897,6 +5017,13 @@
       try { renderAll(); } catch (initErr) { console.warn('[Init renderAll warn]', initErr); }
       try { setTab(state.activeTab || 'dashboard'); } catch (tabErr) { console.warn('[Init setTab warn]', tabErr); }
       setTimeout(() => { try { checkAppUpdate(false); } catch (_) {} }, 1500);
+      let __lastOtaCheckAt = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - __lastOtaCheckAt > 300000) {
+          __lastOtaCheckAt = Date.now();
+          try { checkAppUpdate(false); } catch (_) {}
+        }
+      });
 
       const btnScanStorage = document.getElementById('btn-scan-storage');
       if (btnScanStorage) {

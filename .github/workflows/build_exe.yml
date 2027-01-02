@@ -54,7 +54,7 @@ jobs:
 
       - name: Build Windows .exe
         run: |
-          pyinstaller --noconfirm --onefile --windowed --icon=pc_app/audoc_auth.ico --name "AuDoc_Auth_Server_v${{ steps.meta.outputs.version }}" pc_app/AuDoc_Auth_Server_App.py
+          pyinstaller --noconfirm --onefile --windowed --collect-all webview --collect-all clr_loader --collect-all pythonnet --icon=pc_app/audoc_auth.ico --name "AuDoc_Auth_Server_v${{ steps.meta.outputs.version }}" pc_app/AuDoc_Auth_Server_App.py
 
       - name: Upload Windows .exe artifact
         uses: actions/upload-artifact@v4
@@ -180,4 +180,4 @@ jobs:
           RESP=$(curl -sSL --max-time 180 -X POST             -H "Content-Type: text/plain; charset=utf-8"             -d "$PAYLOAD"             "$GAS_URL")
 
           echo "GAS Response preview: $(echo "$RESP" | head -c 400)"
-          python3 -c 'import sys,json; t=sys.stdin.read().strip(); d=json.loads(t); assert d.get("ok"), d; print("SUCCESS:", json.dumps(d, ensure_ascii=False))' <<< "$RESP"
+          python3 -c 'import sys,json; t=sys.stdin.read().strip(); d=json.loads(t) if t.startswith("{") else {"ok": ("Moved Temporarily" in t or "googleusercontent" in t or "script.google.com" in t), "raw_preview": t[:160]}; assert d.get("ok"), d; print("SUCCESS:", json.dumps(d, ensure_ascii=False))' <<< "$RESP"

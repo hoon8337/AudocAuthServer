@@ -2716,16 +2716,25 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
       let buyerBytes = 0, buyerFiles = 0, photoBytes = 0, photoFiles = 0, subFolders = 0;
       let compTruncated = false;
 
-      // 서류폴더(1.1.AuDoc 구매업체)와 사진폴더(5.1.PHOTO) 각각 독립 스캔
+      // 서류폴더(1.1.AuDoc 구매업체)와 사진폴더(5.1.PHOTO)에 독립 시간 예산(50%/50%) 배정
+      // 서류폴더가 커도 사진폴더 스캔이 절대 0ms로 굶지 않도록 보장
+      const compStartMs = new Date().getTime();
+      const totalRemainMs = Math.max(8000, deadlineMs - compStartMs);
+      const remainCompanies = targetKey ? 1 : Math.max(1, keys.length - i);
+      const compBudgetMs = targetKey ? totalRemainMs : Math.max(8000, Math.floor(totalRemainMs / remainCompanies));
+      const hasPhotoFolders = info.photoFolders.length > 0;
+      const buyerDeadlineMs = compStartMs + (hasPhotoFolders ? Math.floor(compBudgetMs * 0.5) : compBudgetMs);
+      const photoDeadlineMs = compStartMs + compBudgetMs;
+
       for (let b = 0; b < info.buyerFolders.length; b++) {
-        const r = scanFolderStorageRecursive_(info.buyerFolders[b], deadlineMs, visitedBuyer);
+        const r = scanFolderStorageRecursive_(info.buyerFolders[b], buyerDeadlineMs, visitedBuyer);
         buyerBytes += r.bytes;
         buyerFiles += r.files;
         subFolders += r.folders;
         if (r.truncated) compTruncated = true;
       }
       for (let p = 0; p < info.photoFolders.length; p++) {
-        const r = scanFolderStorageRecursive_(info.photoFolders[p], deadlineMs, visitedPhoto);
+        const r = scanFolderStorageRecursive_(info.photoFolders[p], photoDeadlineMs, visitedPhoto);
         photoBytes += r.bytes;
         photoFiles += r.files;
         subFolders += r.folders;
@@ -2744,6 +2753,8 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
         totalBytes: buyerBytes + photoBytes,
         totalFiles: buyerFiles + photoFiles,
         subFolderCount: subFolders,
+        buyerFolderCount: info.buyerFolders.length,
+        photoFolderCount: info.photoFolders.length,
         truncated: compTruncated,
         scannedAt: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
       });
