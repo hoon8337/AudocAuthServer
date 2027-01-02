@@ -1,12 +1,12 @@
 {
-  "version": "5.0.4",
+  "version": "5.1.0",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v5.0.4: 배포폴더 허용 확장자(deploy.allowedExts) 저장·복원·GAS 정규화 누락 버그 완전 수정",
-  "updatedAt": "2027-01-02 15:00:00",
-  "fileName": "AuDoc_Auth_Server_v5.0.4.exe",
-  "apkFileName": "AuDoc_Auth_Server_v5.0.4.apk",
+  "releaseNotes": "v5.1.0: 배포폴더 허용 확장자(deploy.allowedExts) 저장·복원·GAS 정규화 누락 버그 완전 수정",
+  "updatedAt": "2027-01-03 15:00:00",
+  "fileName": "AuDoc_Auth_Server_v5.1.0.exe",
+  "apkFileName": "AuDoc_Auth_Server_v5.1.0.apk",
   "otaEnabled": true,
-  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.4/AuDoc_Auth_Server_v5.0.4.exe",
-  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.4/AuDoc_Auth_Server_v5.0.4.apk"
+  "directDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.1.0/AuDoc_Auth_Server_v5.1.0.exe",
+  "apkDownloadUrl": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.1.0/AuDoc_Auth_Server_v5.1.0.apk"
 }

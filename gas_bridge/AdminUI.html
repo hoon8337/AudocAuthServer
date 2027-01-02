@@ -86,7 +86,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-bold tracking-tight truncate">오독인증서버</h1>
-            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.0.4</span>
+            <span id="sidebar-app-version" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold shrink-0">v5.1.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">AuDoc · Portal · CamPro · LotusBot</p>
         </div>
@@ -156,9 +156,13 @@
             <span id="header-admin-email-label" class="max-w-[150px] truncate"></span>
             <button type="button" id="btn-admin-logout" title="로그아웃" class="ml-1 px-1.5 py-0.5 rounded bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-[11px] font-bold transition-colors">로그아웃</button>
           </div>
+          <button type="button" id="header-db-badge" onclick="window.__audocCheckDbStatus && window.__audocCheckDbStatus()" title="인증 DB 연결 상태 확인 (클릭 시 실시간 점검)" class="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold flex items-center gap-1.5 transition-colors">
+            <span id="header-db-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="header-db-label" class="whitespace-nowrap">DB 확인중</span>
+          </button>
           <button id="btn-check-update" title="현재 버전 확인 및 원클릭 업데이트" class="relative min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="header-app-version">v5.0.4</span>
+            <span id="header-app-version">v5.1.0</span>
             <span id="header-update-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
           <button id="btn-top-downloads" class="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
@@ -193,7 +197,7 @@
             <div class="min-w-0">
               <div class="font-bold flex items-center gap-2 flex-wrap">
                 <span id="update-banner-title">새 버전 업데이트 가능</span>
-                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.0.4</span>
+                <span id="update-banner-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/20 font-bold">v5.1.0</span>
               </div>
               <p id="update-banner-notes" class="text-xs text-blue-100 truncate mt-0.5">최신 기능과 패치를 바로 적용할 수 있습니다.</p>
             </div>
@@ -1523,7 +1527,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <span class="text-[11px] font-semibold text-slate-500 block">현재 실행 버전</span>
-            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.0.4</strong>
+            <strong id="upd-current-ver" class="text-lg font-bold text-slate-900">v5.1.0</strong>
             <span id="upd-env-label" class="block text-[11px] text-slate-500 mt-0.5">환경 확인 중...</span>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
@@ -1690,7 +1694,7 @@
 
   <script>
     (function () {
-      const APP_VERSION = '5.0.4';
+      const APP_VERSION = '5.1.0';
       const GAS_BRIDGE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
       const IS_NATIVE_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
       if (!IS_NATIVE_GAS_IFRAME && /^https?:$/i.test(window.location.protocol) && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(window.location.hostname)) {
@@ -2449,6 +2453,61 @@
       let gasSaveInFlight = false;
       let gasSaveQueued = false;
 
+      function updateDbStatusBadge(dbSource, fsConfigured, extraDetail) {
+        const btn = document.getElementById('header-db-badge');
+        const dot = document.getElementById('header-db-dot');
+        const lbl = document.getElementById('header-db-label');
+        if (!btn || !dot || !lbl) return;
+        const src = String(dbSource || '').trim();
+        btn.className = 'min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors';
+        if (src === 'firestore') {
+          btn.classList.add('border-emerald-200', 'bg-emerald-50', 'hover:bg-emerald-100', 'text-emerald-800');
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          lbl.textContent = 'Firestore DB';
+          btn.title = 'Firebase Firestore 주 DB 연결됨 · 저장 시 password.csv 실시간 자동 백업' + (extraDetail ? ' (' + extraDetail + ')' : '');
+        } else if (src === 'drive_csv_fallback') {
+          btn.classList.add('border-amber-300', 'bg-amber-50', 'hover:bg-amber-100', 'text-amber-800');
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0 animate-pulse';
+          lbl.textContent = 'CSV 백업 모드';
+          btn.title = 'Firestore 일시 오류 또는 미동기화로 구글 드라이브 password.csv 자동 전환 중' + (extraDetail ? ' (' + extraDetail + ')' : '');
+        } else {
+          btn.classList.add('border-slate-200', 'bg-slate-50', 'hover:bg-slate-100', 'text-slate-700');
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+          lbl.textContent = fsConfigured ? 'CSV 백업 모드' : 'CSV 모드';
+          btn.title = fsConfigured
+            ? 'Firestore 설정됨 · 현재 구글 드라이브 password.csv 사용 중'
+            : '구글 드라이브 password.csv 단독 모드 (클릭하여 상태 재확인)';
+        }
+      }
+
+      window.__audocCheckDbStatus = function () {
+        if (!isGasEnv()) {
+          showToast('로컬 오프라인 모드입니다 (CSV 파일 기반).', 'info');
+          return;
+        }
+        showToast('인증 DB 연결 상태를 확인하는 중...', 'info');
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (!res || !res.ok) {
+              updateDbStatusBadge('drive_csv_fallback', true, (res && res.error) || '');
+              showToast('DB 상태 확인 오류: ' + ((res && res.error) || '알 수 없는 오류'), 'error');
+              return;
+            }
+            updateDbStatusBadge(res.db_source, res.configured, res.project_id ? (res.project_id + ' · ' + (res.user_count || 0) + '명') : '');
+            if (res.db_source === 'firestore') {
+              showToast(`Firestore 주 DB 정상 연결 (${res.project_id || ''} · ${res.user_count || 0}명 · CSV 실시간 백업 활성)`, 'success');
+            } else if (res.configured) {
+              showToast('현재 CSV 백업 전환 모드입니다. Apps Script에서 migrateCsvToFirestore를 확인해 주세요.', 'info');
+            } else {
+              showToast('구글 드라이브 password.csv 모드로 동작 중입니다.', 'info');
+            }
+          })
+          .withFailureHandler((err) => {
+            showToast('DB 상태 확인 실패: ' + String(err && err.message ? err.message : err), 'error');
+          })
+          .gasGetFirestoreStatus();
+      };
+
       function gasLoadFromDrive(forceReload = false) {
         if (!isGasEnv()) return;
         const reqVersion = localMutationVersion;
@@ -2469,6 +2528,7 @@
               showToast('드라이브 불러오기 실패: ' + ((res && res.error) || ''), 'error');
               return;
             }
+            updateDbStatusBadge(res.db_source, Boolean(res.firestore_configured), res.updated_at || '');
             if (typeof res.calendar_api_ready === 'boolean') state.calendarApiReady = res.calendar_api_ready;
             if (res.owner_email) state.ownerEmail = res.owner_email;
             if (res.current_user_email) state.currentUserEmail = res.current_user_email;
@@ -2569,8 +2629,19 @@
               }
               saveState();
               renderLogs();
-              if (stEl) stEl.textContent = `저장 완료 (${res.updated_at})${calNote || ' · 메타데이터·백업 동기화됨'}`;
-              showToast(calNote ? `드라이브 저장 및 캘린더 권한 동기화 완료! (${calNote.slice(3)})` : '구글 드라이브 password.csv에 즉시 저장되었습니다!', 'success');
+              const fsSync = res.firestore_sync || null;
+              let fsNote = '';
+              if (fsSync && fsSync.configured) {
+                if (fsSync.ok) {
+                  updateDbStatusBadge('firestore', true, res.updated_at || '');
+                  fsNote = ' · Firestore 동기화됨';
+                } else {
+                  updateDbStatusBadge('drive_csv_fallback', true, fsSync.error || '');
+                  fsNote = ' · Firestore 지연(CSV 백업 완료)';
+                }
+              }
+              if (stEl) stEl.textContent = `저장 완료 (${res.updated_at})${fsNote}${calNote || ' · 메타데이터·백업 동기화됨'}`;
+              showToast(calNote ? `저장 및 캘린더 권한 동기화 완료! (${calNote.slice(3)})` : (fsSync && fsSync.ok ? 'Firestore 주 DB + 드라이브 password.csv에 동시 저장되었습니다!' : '구글 드라이브 password.csv에 즉시 저장되었습니다!'), 'success');
             } else {
               if (stEl) stEl.textContent = '저장 실패: ' + ((res && res.error) || '');
               showToast('드라이브 저장 실패: ' + ((res && res.error) || ''), 'error');

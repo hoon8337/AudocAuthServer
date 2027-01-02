@@ -10,9 +10,9 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.8.2";
+const APP_VERSION = "5.1.0";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
-const APP_BUILD_DATE = "2027-01-02";
+const APP_BUILD_DATE = "2027-01-03";
 const COMPANIES_CACHE_TTL_SEC = 180;
 const STORAGE_MAX_SCAN_MS = 50000;
 const STORAGE_MAX_DEPTH = 12;
@@ -53,6 +53,7 @@ function doGet(e) {
       status: "healthy",
       app_version: APP_VERSION,
       build_date: APP_BUILD_DATE,
+      firestore_configured: isFirestoreConfigured_(),
       server_time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
     });
   }
@@ -343,18 +344,19 @@ function gasLoadMasterCsv() {
   try {
     assertAdmin_();
     const file = DriveApp.getFileById(MASTER_CSV_FILE_ID);
-    const csvText = readMasterCsvText_();
-    const meta = readAuthMeta_();
+    const loaded = loadMasterCsvAndMetaDual_();
     return {
       ok: true,
-      csv_text: csvText,
-      meta: meta,
+      csv_text: loaded.csv_text,
+      meta: loaded.meta,
+      db_source: loaded.db_source,
+      firestore_configured: isFirestoreConfigured_(),
       calendar_api_ready: isCalendarApiReady_(),
       owner_email: getEffectiveOwnerEmail_(),
       current_user_email: getCurrentActiveUserEmail_(),
       static_admin_emails: normalizeAdminEmailList_(ADMIN_EMAILS),
       file_name: file.getName(),
-      updated_at: Utilities.formatDate(file.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      updated_at: loaded.updated_at || Utilities.formatDate(file.getLastUpdated(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -392,10 +394,20 @@ function gasSaveMasterCsv(csvText, metaObj) {
       }
     }
 
+    let firestoreSync = { configured: isFirestoreConfigured_(), ok: false, skipped: true };
+    if (firestoreSync.configured) {
+      try {
+        firestoreSync = syncSnapshotToFirestore_(clean, mergedMeta);
+      } catch (fsErr) {
+        firestoreSync = { configured: true, ok: false, error: String(fsErr && fsErr.message ? fsErr.message : fsErr) };
+      }
+    }
+
     return {
       ok: true,
       updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
       calendar_sync: calendarSync,
+      firestore_sync: firestoreSync,
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -405,13 +417,22 @@ function gasSaveMasterCsv(csvText, metaObj) {
 function gasSaveAuthMeta(metaObj) {
   try {
     assertAdmin_();
+    let firestoreSync = { configured: isFirestoreConfigured_(), ok: false, skipped: true };
     if (metaObj && typeof metaObj === "object") {
       const merged = mergeAuthMeta_(readAuthMeta_(), metaObj);
       writeAuthMeta_(merged);
+      if (firestoreSync.configured) {
+        try {
+          firestoreSync = syncMetaOnlyToFirestore_(merged);
+        } catch (fsErr) {
+          firestoreSync = { configured: true, ok: false, error: String(fsErr && fsErr.message ? fsErr.message : fsErr) };
+        }
+      }
     }
     return {
       ok: true,
       updated_at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
+      firestore_sync: firestoreSync,
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -976,6 +997,7 @@ function doPost(e) {
         status: "healthy",
         app_version: APP_VERSION,
         build_date: APP_BUILD_DATE,
+        firestore_configured: isFirestoreConfigured_(),
         server_time: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss"),
       });
     }
@@ -1009,11 +1031,13 @@ function doPost(e) {
       return jsonOut_({ ok: true });
     }
 
-    // 외부 연동 클라이언트(오독 PC / 포탈 / 캠프로 / 로터스봇) 계정 상태 조회
+    // 외부 연동 클라이언트(오독 PC / 포탈 / 캠프로 / 로터스봇) 계정 상태 조회 (Firestore 우선 -> CSV 자동 전환)
     if (body.action === "verify_client") {
       verifyBotKey_(body);
       const uid = String(body.username || "").trim().toLowerCase();
       if (!uid) return jsonOut_({ ok: false, error: "username_required" });
+      const fsVerified = verifyClientFromFirestoreSafe_(uid);
+      if (fsVerified) return jsonOut_(fsVerified);
       const rows = Utilities.parseCsv(readMasterCsvText_());
       for (let i = 2; i < rows.length; i++) {
         if (rows[i] && String(rows[i][0] || "").trim().toLowerCase() === uid) {
@@ -2827,6 +2851,8 @@ function handleFrontendRpc_(body) {
     gasLoadCompaniesFromDrive: function (a) { return gasLoadCompaniesFromDrive(a[0]); },
     gasGetCompanyStorageSummary: function () { return gasGetCompanyStorageSummary(); },
     gasCalculateCompanyStorage: function (a) { return gasCalculateCompanyStorage(a[0], a[1]); },
+    gasGetFirestoreStatus: function () { return gasGetFirestoreStatus(); },
+    gasMigrateCsvToFirestore: function () { return gasMigrateCsvToFirestore(); },
   };
   if (!allowed[fn]) {
     return { ok: false, error: "허용되지 않은 RPC 함수입니다: " + fn };
@@ -2836,5 +2862,496 @@ function handleFrontendRpc_(body) {
     return { ok: true, result: result };
   } catch (err) {
     return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+// =========================================================================
+// v5.1.0: Google Firebase Firestore 주 DB + 구글 드라이브 CSV 실시간 백업/장애 전환 엔진
+// =========================================================================
+// [Apps Script 프로젝트 설정 > 스크립트 속성]에 아래 3개 등록:
+//   1. FIREBASE_PROJECT_ID   : 예) firtstdh
+//   2. FIREBASE_CLIENT_EMAIL : serviceAccountKey.json의 client_email 값
+//   3. FIREBASE_PRIVATE_KEY  : serviceAccountKey.json의 private_key 값 (-----BEGIN PRIVATE KEY-----... 전체)
+// =========================================================================
+
+const FS_SYSTEM_COLLECTION = "audoc_system";
+const FS_SNAPSHOT_DOC_ID = "auth_snapshot";
+const FS_USERS_COLLECTION = "audoc_users";
+const FS_TOKEN_CACHE_KEY = "audoc_fs_oauth_token_v1";
+
+function sanitizeScriptPropVal_(raw) {
+  let s = String(raw || "").trim();
+  if (s.endsWith(",")) s = s.slice(0, -1).trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
+function getFirestoreConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const projectId = sanitizeScriptPropVal_(props.getProperty("FIREBASE_PROJECT_ID"));
+  const clientEmail = sanitizeScriptPropVal_(props.getProperty("FIREBASE_CLIENT_EMAIL"));
+  let privateKey = sanitizeScriptPropVal_(props.getProperty("FIREBASE_PRIVATE_KEY"));
+  if (privateKey) {
+    privateKey = privateKey.replace(/\\n/g, "\n").replace(/\r\n/g, "\n").trim();
+  }
+  return {
+    projectId: projectId,
+    clientEmail: clientEmail,
+    privateKey: privateKey,
+    configured: Boolean(projectId && clientEmail && privateKey && privateKey.indexOf("BEGIN PRIVATE KEY") >= 0),
+  };
+}
+
+function isFirestoreConfigured_() {
+  try {
+    return getFirestoreConfig_().configured;
+  } catch (e) {
+    return false;
+  }
+}
+
+function base64UrlEncodeBytes_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, "");
+}
+
+function getFirestoreAccessToken_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(FS_TOKEN_CACHE_KEY);
+  if (cached) return cached;
+
+  const cfg = getFirestoreConfig_();
+  if (!cfg.configured) {
+    throw new Error("Firestore 스크립트 속성(FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY)이 설정되지 않았습니다.");
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "RS256", typ: "JWT" };
+  const claim = {
+    iss: cfg.clientEmail,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  };
+
+  const unsigned =
+    base64UrlEncodeBytes_(Utilities.newBlob(JSON.stringify(header)).getBytes()) +
+    "." +
+    base64UrlEncodeBytes_(Utilities.newBlob(JSON.stringify(claim)).getBytes());
+
+  const sigBytes = Utilities.computeRsaSha256Signature(unsigned, cfg.privateKey);
+  const jwt = unsigned + "." + base64UrlEncodeBytes_(sigBytes);
+
+  const resp = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post",
+    contentType: "application/x-www-form-urlencoded",
+    payload: {
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    },
+    muteHttpExceptions: true,
+  });
+
+  const code = resp.getResponseCode();
+  const body = JSON.parse(resp.getContentText() || "{}");
+  if (code !== 200 || !body.access_token) {
+    throw new Error("Firestore OAuth 토큰 발급 실패(" + code + "): " + (body.error_description || body.error || resp.getContentText()));
+  }
+
+  cache.put(FS_TOKEN_CACHE_KEY, body.access_token, 3000);
+  return body.access_token;
+}
+
+function fsBaseUrl_(cfg) {
+  return "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(cfg.projectId) + "/databases/(default)/documents";
+}
+
+function fsFetch_(method, url, payloadObj) {
+  const token = getFirestoreAccessToken_();
+  const opts = {
+    method: method,
+    headers: {
+      Authorization: "Bearer " + token,
+    },
+    muteHttpExceptions: true,
+  };
+  if (payloadObj !== undefined && payloadObj !== null) {
+    opts.contentType = "application/json; charset=UTF-8";
+    opts.payload = JSON.stringify(payloadObj);
+  }
+  const resp = UrlFetchApp.fetch(url, opts);
+  const code = resp.getResponseCode();
+  const text = resp.getContentText() || "";
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch (e) {
+    json = { raw: text };
+  }
+  return { code: code, json: json, text: text };
+}
+
+function fsStr_(v) {
+  return { stringValue: String(v === undefined || v === null ? "" : v) };
+}
+
+function fsBool_(v) {
+  return { booleanValue: Boolean(v) };
+}
+
+function fsInt_(v) {
+  return { integerValue: String(Math.floor(Number(v || 0))) };
+}
+
+function fsReadFieldVal_(fieldObj) {
+  if (!fieldObj || typeof fieldObj !== "object") return "";
+  if ("stringValue" in fieldObj) return String(fieldObj.stringValue);
+  if ("booleanValue" in fieldObj) return Boolean(fieldObj.booleanValue);
+  if ("integerValue" in fieldObj) return Number(fieldObj.integerValue);
+  if ("doubleValue" in fieldObj) return Number(fieldObj.doubleValue);
+  return "";
+}
+
+function fsDocIdForUser_(username) {
+  return String(username || "").trim().toLowerCase().replace(/[\/\s]+/g, "_");
+}
+
+function fsReadSnapshot_() {
+  const cfg = getFirestoreConfig_();
+  if (!cfg.configured) return null;
+  const url = fsBaseUrl_(cfg) + "/" + FS_SYSTEM_COLLECTION + "/" + FS_SNAPSHOT_DOC_ID;
+  const res = fsFetch_("get", url);
+  if (res.code === 404) return null;
+  if (res.code !== 200 || !res.json || !res.json.fields) {
+    throw new Error("Firestore 스냅샷 읽기 실패(" + res.code + "): " + res.text.slice(0, 300));
+  }
+  const f = res.json.fields;
+  const csvText = fsReadFieldVal_(f.csv_text);
+  const metaJson = fsReadFieldVal_(f.meta_json);
+  const updatedAt = fsReadFieldVal_(f.updated_at);
+  let metaObj = null;
+  if (metaJson) {
+    try {
+      metaObj = JSON.parse(metaJson);
+    } catch (e) {
+      metaObj = null;
+    }
+  }
+  return {
+    csv_text: csvText,
+    meta: metaObj,
+    updated_at: updatedAt,
+    user_count: fsReadFieldVal_(f.user_count),
+  };
+}
+
+function loadMasterCsvAndMetaDual_() {
+  if (isFirestoreConfigured_()) {
+    try {
+      const snap = fsReadSnapshot_();
+      if (snap && snap.csv_text && snap.csv_text.trim() && snap.csv_text.indexOf("\uFFFD") < 0) {
+        const metaMerged = snap.meta ? mergeAuthMeta_(null, snap.meta) : readAuthMeta_();
+        return {
+          csv_text: snap.csv_text,
+          meta: metaMerged,
+          updated_at: snap.updated_at || "",
+          db_source: "firestore",
+        };
+      }
+    } catch (fsErr) {
+      Logger.log("[Firestore Fallback -> Drive CSV] " + String(fsErr));
+    }
+    return {
+      csv_text: readMasterCsvText_(),
+      meta: readAuthMeta_(),
+      updated_at: "",
+      db_source: "drive_csv_fallback",
+    };
+  }
+  return {
+    csv_text: readMasterCsvText_(),
+    meta: readAuthMeta_(),
+    updated_at: "",
+    db_source: "drive_csv",
+  };
+}
+
+function verifyClientFromFirestoreSafe_(uid) {
+  if (!isFirestoreConfigured_()) return null;
+  try {
+    const cfg = getFirestoreConfig_();
+    const docId = fsDocIdForUser_(uid);
+    if (!docId) return null;
+    const url = fsBaseUrl_(cfg) + "/" + FS_USERS_COLLECTION + "/" + encodeURIComponent(docId);
+    const res = fsFetch_("get", url);
+    if (res.code !== 200 || !res.json || !res.json.fields) return null;
+
+    const f = res.json.fields;
+    const snap = fsReadSnapshot_();
+    const metaNow = (snap && snap.meta) ? mergeAuthMeta_(null, snap.meta) : readAuthMeta_();
+    const uMetaNow = (metaNow.userMeta && metaNow.userMeta[uid]) ? metaNow.userMeta[uid] : {};
+    const username = fsReadFieldVal_(f.username) || uid;
+    const col1 = fsReadFieldVal_(f.col1_pw_or_company);
+    const csvComp = uid.indexOf("@") >= 0 ? String(col1 || "").trim() : "";
+    const multiComps = getUserMainCompanies_(uid, csvComp, metaNow);
+    const acctTypes = Array.isArray(uMetaNow.account_types) && uMetaNow.account_types.length
+      ? uMetaNow.account_types
+      : (uid.indexOf("@") >= 0 ? ["portal", "campro"] : ["audoc_server"]);
+    const scopeNow = (metaNow.userAccessScopes && metaNow.userAccessScopes[uid])
+      ? metaNow.userAccessScopes[uid]
+      : { enabled: false, scopeMode: "all", subCompanies: [], role: "editor", hideDeploy: false, allowedExts: [], nameKeywords: [] };
+    const secStatus = String(fsReadFieldVal_(f.security_status) || "").trim();
+
+    return {
+      ok: true,
+      db_source: "firestore",
+      username: username,
+      account_types: acctTypes,
+      main_company: multiComps[0] || csvComp,
+      main_companies: multiComps,
+      access_scope: scopeNow,
+      security_status: secStatus,
+      suspended: isSuspendedStatus_(secStatus),
+      limit_days: String(fsReadFieldVal_(f.limit_days) || "").trim(),
+      expiry_info: String(fsReadFieldVal_(f.expiry_info) || "").trim(),
+      perm_admin: Boolean(fsReadFieldVal_(f.perm_admin)),
+      perm_auto: Boolean(fsReadFieldVal_(f.perm_auto)),
+      perm_user: Boolean(fsReadFieldVal_(f.perm_user)),
+      perm_bookbinding: Boolean(fsReadFieldVal_(f.perm_bookbinding)),
+    };
+  } catch (e) {
+    Logger.log("[verify_client Firestore Fallback] " + String(e));
+    return null;
+  }
+}
+
+function listExistingFirestoreUserDocIds_(cfg) {
+  const ids = [];
+  let pageToken = "";
+  for (let page = 0; page < 10; page++) {
+    let url = fsBaseUrl_(cfg) + "/" + FS_USERS_COLLECTION + "?pageSize=300&mask.fieldPaths=username";
+    if (pageToken) url += "&pageToken=" + encodeURIComponent(pageToken);
+    const res = fsFetch_("get", url);
+    if (res.code !== 200 || !res.json) break;
+    const docs = Array.isArray(res.json.documents) ? res.json.documents : [];
+    docs.forEach(function (d) {
+      if (d && d.name) {
+        const parts = String(d.name).split("/");
+        ids.push(parts[parts.length - 1]);
+      }
+    });
+    if (!res.json.nextPageToken) break;
+    pageToken = res.json.nextPageToken;
+  }
+  return ids;
+}
+
+function syncSnapshotToFirestore_(csvText, metaObj) {
+  const cfg = getFirestoreConfig_();
+  if (!cfg.configured) {
+    return { configured: false, ok: false, error: "not_configured" };
+  }
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  const rows = Utilities.parseCsv(String(csvText || ""));
+  const docPrefix = "projects/" + cfg.projectId + "/databases/(default)/documents";
+
+  const writes = [];
+  const activeDocIdSet = {};
+  let userCount = 0;
+
+  for (let i = 2; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || !r.length) continue;
+    const uname = String(r[0] || "").trim();
+    if (!uname) continue;
+    const docId = fsDocIdForUser_(uname);
+    if (!docId) continue;
+
+    activeDocIdSet[docId] = true;
+    userCount++;
+
+    const pad = function (idx) { return String(r[idx] !== undefined && r[idx] !== null ? r[idx] : "").trim(); };
+    const isEmail = uname.indexOf("@") >= 0;
+    const col1 = pad(1);
+    const secStatus = pad(13);
+
+    writes.push({
+      update: {
+        name: docPrefix + "/" + FS_USERS_COLLECTION + "/" + docId,
+        fields: {
+          username: fsStr_(uname),
+          col1_pw_or_company: fsStr_(col1),
+          main_company: fsStr_(isEmail ? col1 : ""),
+          limit_days: fsStr_(pad(2)),
+          expiry_info: fsStr_(pad(3)),
+          col4: fsStr_(pad(4)),
+          col5: fsStr_(pad(5)),
+          col6: fsStr_(pad(6)),
+          col7: fsStr_(pad(7)),
+          perm_admin: fsBool_(pad(8) === "1"),
+          perm_auto: fsBool_(pad(9) === "1"),
+          perm_user: fsBool_(pad(10) === "1"),
+          col11: fsStr_(pad(11)),
+          perm_bookbinding: fsBool_(pad(12) === "1"),
+          security_status: fsStr_(secStatus),
+          suspended: fsBool_(isSuspendedStatus_(secStatus)),
+          row_index: fsInt_(i),
+          updated_at: fsStr_(nowStr),
+        },
+      },
+    });
+  }
+
+  // 기존에 있었으나 CSV에서 삭제된 사용자는 Firestore에서도 정리
+  try {
+    const existingIds = listExistingFirestoreUserDocIds_(cfg);
+    existingIds.forEach(function (oldId) {
+      if (!activeDocIdSet[oldId]) {
+        writes.push({
+          delete: docPrefix + "/" + FS_USERS_COLLECTION + "/" + oldId,
+        });
+      }
+    });
+  } catch (e) {}
+
+  // 마스터 스냅샷 문서 (1회 읽기로 전체 콘솔 로드 가능 -> Spark 무료 한도 절약)
+  const safeMetaJson = JSON.stringify(metaObj && typeof metaObj === "object" ? metaObj : readAuthMeta_());
+  writes.unshift({
+    update: {
+      name: docPrefix + "/" + FS_SYSTEM_COLLECTION + "/" + FS_SNAPSHOT_DOC_ID,
+      fields: {
+        csv_text: fsStr_(String(csvText || "")),
+        meta_json: fsStr_(safeMetaJson),
+        user_count: fsInt_(userCount),
+        app_version: fsStr_(APP_VERSION),
+        updated_at: fsStr_(nowStr),
+      },
+    },
+  });
+
+  // Firestore commit은 1회 최대 500건 -> 400건 단위로 분할 커밋
+  const commitUrl = fsBaseUrl_(cfg) + ":commit";
+  const CHUNK_SIZE = 400;
+  for (let start = 0; start < writes.length; start += CHUNK_SIZE) {
+    const chunk = writes.slice(start, start + CHUNK_SIZE);
+    const res = fsFetch_("post", commitUrl, { writes: chunk });
+    if (res.code !== 200) {
+      throw new Error("Firestore 배치 커밋 실패(" + res.code + "): " + res.text.slice(0, 300));
+    }
+  }
+
+  return {
+    configured: true,
+    ok: true,
+    project_id: cfg.projectId,
+    user_count: userCount,
+    total_ops: writes.length,
+    updated_at: nowStr,
+  };
+}
+
+function syncMetaOnlyToFirestore_(metaObj) {
+  const cfg = getFirestoreConfig_();
+  if (!cfg.configured) return { configured: false, ok: false, error: "not_configured" };
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  const url =
+    fsBaseUrl_(cfg) +
+    "/" +
+    FS_SYSTEM_COLLECTION +
+    "/" +
+    FS_SNAPSHOT_DOC_ID +
+    "?updateMask.fieldPaths=meta_json&updateMask.fieldPaths=updated_at";
+  const res = fsFetch_("patch", url, {
+    fields: {
+      meta_json: fsStr_(JSON.stringify(metaObj || {})),
+      updated_at: fsStr_(nowStr),
+    },
+  });
+  if (res.code !== 200) {
+    throw new Error("Firestore 메타 동기화 실패(" + res.code + "): " + res.text.slice(0, 300));
+  }
+  return { configured: true, ok: true, updated_at: nowStr };
+}
+
+/**
+ * [Apps Script 편집기 상단에서 바로 실행 가능]
+ * 1단계 테스트: 스크립트 속성 및 Firestore 연결 확인
+ */
+function testFirestoreConnection() {
+  const cfg = getFirestoreConfig_();
+  if (!cfg.configured) {
+    Logger.log("❌ 실패: 프로젝트 설정 > 스크립트 속성에 FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY 3개를 먼저 등록해 주세요.");
+    return { ok: false, error: "not_configured" };
+  }
+  const token = getFirestoreAccessToken_();
+  const snap = fsReadSnapshot_();
+  const msg = "✅ Firestore 연결 성공! 프로젝트=" + cfg.projectId + ", 기존 스냅샷=" + (snap ? ("있음 (" + snap.user_count + "명, " + snap.updated_at + ")") : "없음 (migrateCsvToFirestore 실행 필요)");
+  Logger.log(msg);
+  return { ok: true, project_id: cfg.projectId, token_ready: Boolean(token), has_snapshot: Boolean(snap), user_count: snap ? snap.user_count : 0 };
+}
+
+/**
+ * [Apps Script 편집기 상단에서 바로 실행 가능]
+ * 2단계 초기 이전: 현재 구글 드라이브 password.csv + audoc_auth_meta.json 전체를 Firestore로 일괄 복사
+ */
+function migrateCsvToFirestore() {
+  const csvText = readMasterCsvText_();
+  const metaObj = readAuthMeta_();
+  const result = syncSnapshotToFirestore_(csvText, metaObj);
+  Logger.log("✅ CSV -> Firestore 초기 이전 완료! " + JSON.stringify(result));
+  return result;
+}
+
+/**
+ * [Apps Script 편집기 상단에서 바로 실행 가능]
+ * 비상 복구용: Firestore의 최신 데이터를 구글 드라이브 password.csv / audoc_auth_meta.json으로 역복원
+ */
+function restoreCsvFromFirestore() {
+  const snap = fsReadSnapshot_();
+  if (!snap || !snap.csv_text || !snap.csv_text.trim()) {
+    throw new Error("Firestore에 복원할 스냅샷이 없습니다.");
+  }
+  withScriptLock_(function () {
+    backupMasterCsv_();
+    saveMasterCsvText_(snap.csv_text);
+    if (snap.meta && typeof snap.meta === "object") {
+      writeAuthMeta_(mergeAuthMeta_(readAuthMeta_(), snap.meta));
+    }
+  }, 10000);
+  const msg = "✅ Firestore -> Drive CSV 역복원 완료! (사용자 " + snap.user_count + "명, 기준시각: " + snap.updated_at + ")";
+  Logger.log(msg);
+  return { ok: true, user_count: snap.user_count, updated_at: snap.updated_at };
+}
+
+function gasGetFirestoreStatus() {
+  try {
+    assertAdmin_();
+    const cfg = getFirestoreConfig_();
+    if (!cfg.configured) {
+      return { ok: true, configured: false, db_source: "drive_csv" };
+    }
+    const snap = fsReadSnapshot_();
+    return {
+      ok: true,
+      configured: true,
+      project_id: cfg.projectId,
+      has_snapshot: Boolean(snap),
+      user_count: snap ? snap.user_count : 0,
+      updated_at: snap ? snap.updated_at : "",
+      db_source: snap ? "firestore" : "drive_csv_fallback",
+    };
+  } catch (err) {
+    return { ok: false, configured: isFirestoreConfigured_(), error: String(err) };
+  }
+}
+
+function gasMigrateCsvToFirestore() {
+  try {
+    assertAdmin_();
+    return migrateCsvToFirestore();
+  } catch (err) {
+    return { ok: false, error: String(err) };
   }
 }
