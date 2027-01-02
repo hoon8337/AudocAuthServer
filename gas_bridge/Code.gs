@@ -10,11 +10,11 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.8.0";
+const APP_VERSION = "4.8.1";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-02";
 const COMPANIES_CACHE_TTL_SEC = 180;
-const STORAGE_MAX_SCAN_MS = 22000;
+const STORAGE_MAX_SCAN_MS = 45000;
 const STORAGE_MAX_DEPTH = 12;
 const AUTH_SERVER_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // 10.Program > 13.AuDoc_Auth_Server (마스터 백업)
 const DEPLOY_INSTALL_FOLDER_ID = "1B7ypErB_tPF_pD4LkCG53Bnabcbbg0wF"; // G:\내 드라이브\10.Program\13.AuDoc_Auth_Server (PC/모바일 최종 설치·패치 통합 폴더)
@@ -603,7 +603,7 @@ function gasSyncUserCalendarMatrix(email, userMatrixMap, metaObj) {
 function gasLoadCompaniesFromDrive(forceRefresh) {
   try {
     assertAdmin_();
-    const cacheKey = "audoc_drive_companies_v470";
+    const cacheKey = "audoc_drive_companies_v481";
     if (!forceRefresh) {
       try {
         const cached = CacheService.getScriptCache().get(cacheKey);
@@ -637,6 +637,8 @@ function gasLoadCompaniesFromDrive(forceRefresh) {
         while (subFileIt.hasNext()) {
           const f = subFileIt.next();
           if (f.getMimeType() === "application/vnd.google-apps.shortcut") {
+            const tMime = f.getTargetMimeType ? f.getTargetMimeType() : "";
+            if (tMime && tMime !== "application/vnd.google-apps.folder") continue;
             const sn = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
             if (!sn || sn.charAt(0) === "_" || sn.charAt(0) === ".") continue;
             if (!seenSub[sn]) { seenSub[sn] = true; subs.push(sn); }
@@ -648,21 +650,18 @@ function gasLoadCompaniesFromDrive(forceRefresh) {
     };
 
     const addMainCompany_ = function (rawName, targetFolder, isShortcut) {
-      const normalizedRaw = String(rawName || "").trim().replace(/\.lnk$/i, "").trim();
-      const match = normalizedRaw.match(/^(\d+)\.\s*(.+)$/);
-      if (!match) return; // 숫자와 점(1. 2. 3. 4. ...)으로 시작하는 주기업만 허용
-      const sortNum = parseInt(match[1], 10);
-      const cleanName = match[2].trim().replace(/\.lnk$/i, "").trim();
+      const parsed = parseNumericMainCompanyName_(rawName);
+      if (!parsed) return; // 숫자로 시작하고 한글 기업명이 포함된 폴더만 주기업으로 인정 (영문·일반파일 제외)
       const folderId = targetFolder.getId();
       if (seenIds[folderId]) return;
       seenIds[folderId] = true;
       companies.push({
         id: "drv_" + folderId,
-        sortNum: sortNum,
-        folderName: normalizedRaw,
-        name: cleanName,
+        sortNum: parsed.sortNum,
+        folderName: parsed.rawName,
+        name: parsed.cleanName,
         contact: "",
-        memo: isShortcut ? "구글 드라이브 바로가기 주기업" : "구글 드라이브 실시간 동기화",
+        memo: isShortcut ? "구글 드라이브 바로가기 주기업 (ID 고정)" : "구글 드라이브 실시간 동기화 (ID 고정)",
         subCompanies: readSubFolders_(targetFolder),
       });
     };
@@ -1082,9 +1081,33 @@ function normalizeCompanyNameClean_(name) {
     .trim();
 }
 
+function parseNumericMainCompanyName_(rawName) {
+  const normalizedRaw = String(rawName || "").trim().replace(/\.lnk$/i, "").trim();
+  const match = normalizedRaw.match(/^(\d+)[\.\s_\-]+(.+)$/);
+  if (!match) return null; // 반드시 숫자로 시작해야 주기업 인정 (영문 A., B. 등 차단)
+  const sortNum = parseInt(match[1], 10);
+  const afterNum = String(match[2] || "").trim();
+  if (!afterNum) return null;
+  // 영문/숫자/기호만으로 된 폴더 차단 — 반드시 한글이 1자 이상 포함되어야 함
+  if (!/[가-힣]/.test(afterNum)) return null;
+  const cleanName = afterNum
+    .replace(/\s*[\(\[]\s*(사진|서류|포토|photo|docs?)\s*[\)\]]\s*$/i, "")
+    .replace(/[\s_\-]+(사진|서류)$/i, "")
+    .trim();
+  if (!cleanName || !/[가-힣]/.test(cleanName)) return null;
+  return {
+    sortNum: sortNum,
+    rawName: normalizedRaw,
+    cleanName: cleanName,
+    key: normalizeCompanyKey_(cleanName),
+  };
+}
+
 function normalizeCompanyKey_(name) {
   return normalizeCompanyNameClean_(name)
+    .replace(/\s*[\(\[]\s*(사진|서류|포토|photo|docs?)\s*[\)\]]\s*/gi, "")
     .replace(/\(주\)|주식회사|㈜/g, "")
+    .replace(/[\s_\-]+(사진|서류)$/gi, "")
     .replace(/\s+/g, "")
     .toLowerCase();
 }
@@ -2354,36 +2377,165 @@ function listTopCompanyFolders_(rootFolderId) {
   const result = [];
   const seen = {};
   try {
+    // 반드시 구글 드라이브 폴더 ID로만 조회 (폴더명 변경에 영향 없음)
     const root = DriveApp.getFolderById(rootFolderId);
+
+    // 1) 일반 폴더 (숫자로 시작하고 한글 주기업명이 있는 폴더만)
     const fIt = root.getFolders();
     while (fIt.hasNext()) {
       const f = fIt.next();
       const rawName = String(f.getName() || "").trim();
-      if (!rawName || rawName.charAt(0) === "_" || rawName.charAt(0) === ".") continue;
+      const parsed = parseNumericMainCompanyName_(rawName);
+      if (!parsed) continue;
       const fid = f.getId();
       if (seen[fid]) continue;
       seen[fid] = true;
-      result.push({ rawName: rawName, cleanName: normalizeCompanyNameClean_(rawName), key: normalizeCompanyKey_(rawName), folder: f, folderId: fid, isShortcut: false });
+      result.push({
+        sortNum: parsed.sortNum,
+        rawName: parsed.rawName,
+        cleanName: parsed.cleanName,
+        key: parsed.key,
+        folder: f,
+        folderId: fid,
+        isShortcut: false,
+      });
     }
+
+    // 2) 폴더 바로가기만 허용 (일반 파일은 완전 제외)
     const scIt = root.getFiles();
     while (scIt.hasNext()) {
       const f = scIt.next();
       if (f.getMimeType() !== "application/vnd.google-apps.shortcut") continue;
-      const rawName = String(f.getName() || "").trim().replace(/\.lnk$/i, "").trim();
-      if (!rawName || rawName.charAt(0) === "_" || rawName.charAt(0) === ".") continue;
+      const tMime = f.getTargetMimeType ? f.getTargetMimeType() : "";
+      if (tMime && tMime !== "application/vnd.google-apps.folder") continue;
+      const rawName = String(f.getName() || "").trim();
+      const parsed = parseNumericMainCompanyName_(rawName);
+      if (!parsed) continue;
       try {
         const targetId = f.getTargetId();
         if (!targetId || seen[targetId]) continue;
         const tf = DriveApp.getFolderById(targetId);
         seen[targetId] = true;
-        result.push({ rawName: rawName, cleanName: normalizeCompanyNameClean_(rawName), key: normalizeCompanyKey_(rawName), folder: tf, folderId: targetId, isShortcut: true });
+        result.push({
+          sortNum: parsed.sortNum,
+          rawName: parsed.rawName,
+          cleanName: parsed.cleanName,
+          key: parsed.key,
+          folder: tf,
+          folderId: targetId,
+          isShortcut: true,
+        });
       } catch (scErr) {}
     }
   } catch (err) {}
+
+  result.sort(function (a, b) {
+    if (a.sortNum !== b.sortNum) return a.sortNum - b.sortNum;
+    return a.cleanName.localeCompare(b.cleanName, "ko");
+  });
   return result;
 }
 
+// 초고속 Drive REST API v3 병렬 배치 스토리지 스캔 (폴더 15개 동시 조회, pageSize=1000)
+function scanFolderStorageFastV3_(rootFolderId, deadlineMs, visitedIds) {
+  let bytes = 0;
+  let files = 0;
+  let folders = 0;
+  let truncated = false;
+
+  const token = ScriptApp.getOAuthToken();
+  const headers = { Authorization: "Bearer " + token };
+  let currentLevel = [{ id: String(rootFolderId), depth: 0 }];
+  const BATCH_SIZE = 15;
+
+  while (currentLevel.length > 0) {
+    if (new Date().getTime() >= deadlineMs) {
+      truncated = true;
+      break;
+    }
+    const nextLevel = [];
+    // 중복 방문 제거
+    const batchQueue = [];
+    for (let i = 0; i < currentLevel.length; i++) {
+      const item = currentLevel[i];
+      if (!item || !item.id || visitedIds[item.id]) continue;
+      visitedIds[item.id] = true;
+      batchQueue.push(item);
+    }
+
+    // 페이지네이션 처리용 작업 목록
+    let pending = batchQueue.map(function (it) {
+      return { id: it.id, depth: it.depth, pageToken: "" };
+    });
+
+    while (pending.length > 0) {
+      if (new Date().getTime() >= deadlineMs) {
+        truncated = true;
+        break;
+      }
+      const chunk = pending.splice(0, BATCH_SIZE);
+      const reqs = chunk.map(function (job) {
+        const q = "'" + job.id.replace(/'/g, "\\'") + "' in parents and trashed = false";
+        let url = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(q)
+          + "&fields=" + encodeURIComponent("nextPageToken,files(id,mimeType,size,shortcutDetails(targetId,targetMimeType))")
+          + "&pageSize=1000&includeItemsFromAllDrives=true&supportsAllDrives=true";
+        if (job.pageToken) {
+          url += "&pageToken=" + encodeURIComponent(job.pageToken);
+        }
+        return { url: url, method: "get", headers: headers, muteHttpExceptions: true };
+      });
+
+      const resps = UrlFetchApp.fetchAll(reqs);
+      for (let rIdx = 0; rIdx < resps.length; rIdx++) {
+        const resp = resps[rIdx];
+        const job = chunk[rIdx];
+        if (!resp || resp.getResponseCode() !== 200) {
+          throw new Error("Drive v3 HTTP " + (resp ? resp.getResponseCode() : "ERR"));
+        }
+        const data = JSON.parse(resp.getContentText() || "{}");
+        const items = Array.isArray(data.files) ? data.files : [];
+        for (let k = 0; k < items.length; k++) {
+          const it = items[k];
+          const mime = String(it.mimeType || "");
+          if (mime === "application/vnd.google-apps.folder") {
+            folders++;
+            if (job.depth < STORAGE_MAX_DEPTH && !visitedIds[it.id]) {
+              nextLevel.push({ id: it.id, depth: job.depth + 1 });
+            }
+          } else if (mime === "application/vnd.google-apps.shortcut") {
+            const sd = it.shortcutDetails || {};
+            if (sd.targetMimeType === "application/vnd.google-apps.folder" && sd.targetId) {
+              folders++;
+              if (job.depth < STORAGE_MAX_DEPTH && !visitedIds[sd.targetId]) {
+                nextLevel.push({ id: sd.targetId, depth: job.depth + 1 });
+              }
+            }
+          } else {
+            files++;
+            bytes += Number(it.size || 0);
+          }
+        }
+        if (data.nextPageToken) {
+          pending.push({ id: job.id, depth: job.depth, pageToken: data.nextPageToken });
+        }
+      }
+    }
+
+    currentLevel = nextLevel;
+  }
+
+  return { bytes: bytes, files: files, folders: folders, truncated: truncated };
+}
+
 function scanFolderStorageRecursive_(rootFolder, deadlineMs, visitedIds) {
+  // 1순위: Drive REST API v3 초고속 병렬 배치 엔진
+  try {
+    const fid = rootFolder.getId();
+    return scanFolderStorageFastV3_(fid, deadlineMs, visitedIds);
+  } catch (v3Err) {
+    // 2순위: DriveApp 안전 폴백
+  }
+
   let bytes = 0;
   let files = 0;
   let folders = 0;
@@ -2429,27 +2581,26 @@ function scanFolderStorageRecursive_(rootFolder, deadlineMs, visitedIds) {
           bytes += Number(file.getSize() || 0);
         } catch (szErr) {}
       }
-    } catch (fe) {}
+    } catch (fErr) {}
 
     if (truncated) break;
+    if (cur.depth >= STORAGE_MAX_DEPTH) continue;
 
-    if (cur.depth < STORAGE_MAX_DEPTH) {
-      try {
-        const subIt = cur.folder.getFolders();
-        while (subIt.hasNext()) {
-          if (new Date().getTime() >= deadlineMs) {
-            truncated = true;
-            break;
-          }
-          const sf = subIt.next();
-          const sfId = sf.getId();
-          if (!visitedIds[sfId]) {
-            queue.push({ folder: sf, depth: cur.depth + 1 });
-            folders++;
-          }
+    try {
+      const subIt = cur.folder.getFolders();
+      while (subIt.hasNext()) {
+        if (new Date().getTime() >= deadlineMs) {
+          truncated = true;
+          break;
         }
-      } catch (de) {}
-    }
+        const sf = subIt.next();
+        const sfid = sf.getId();
+        if (!visitedIds[sfid]) {
+          queue.push({ folder: sf, depth: cur.depth + 1 });
+          folders++;
+        }
+      }
+    } catch (dErr) {}
   }
 
   return { bytes: bytes, files: files, folders: folders, truncated: truncated };
@@ -2480,35 +2631,39 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
     const deadlineMs = startedMs + STORAGE_MAX_SCAN_MS;
     const quota = getDriveAccountQuotaSafe_();
 
+    // 반드시 구글 드라이브 폴더 ID로만 조회 (폴더명 변경 무관)
+    // 1) 마스터 주기업 목록은 오직 BUYER_ROOT_FOLDER_ID (1.1.AuDoc 구매업체)에서만 추출
     const buyerEntries = listTopCompanyFolders_(BUYER_ROOT_FOLDER_ID);
+    // 2) 사진폴더는 PHOTO_ROOT_FOLDER_ID (5.1.PHOTO(기업체))에서 숫자 접두사 주기업 폴더만 추출
     const photoEntries = listTopCompanyFolders_(PHOTO_ROOT_FOLDER_ID);
 
-    // 주기업 통합 맵 (서류폴더 + 사진폴더)
     const compMap = {};
-    const ensureComp = function (entry) {
-      const k = entry.key || entry.cleanName;
+    const compBySortNum = {};
+
+    buyerEntries.forEach(function (e) {
+      const k = e.key || e.cleanName;
       if (!compMap[k]) {
         compMap[k] = {
           key: k,
-          name: entry.cleanName || entry.rawName,
-          rawName: entry.rawName,
+          sortNum: e.sortNum,
+          name: e.cleanName,
+          rawName: e.rawName,
           buyerFolders: [],
           photoFolders: [],
         };
       }
-      return compMap[k];
-    };
-
-    buyerEntries.forEach(function (e) {
-      if (!/^\d+\./.test(e.rawName)) return;
-      ensureComp(e).buyerFolders.push(e.folder);
+      compMap[k].buyerFolders.push(e.folder);
+      if (e.sortNum && !compBySortNum[e.sortNum]) {
+        compBySortNum[e.sortNum] = compMap[k];
+      }
     });
+
+    // 사진폴더 매칭: 1순위 정규화 기업명((사진) 제거 후) 일치, 2순위 앞 번호(sortNum) 일치
+    // 구매업체(BUYER_ROOT_FOLDER_ID)에 없는 별도 주기업은 생성하지 않음
     photoEntries.forEach(function (e) {
-      const existing = compMap[e.key];
-      if (existing) {
-        existing.photoFolders.push(e.folder);
-      } else if (/^\d+\./.test(e.rawName)) {
-        ensureComp(e).photoFolders.push(e.folder);
+      const matched = compMap[e.key] || (e.sortNum ? compBySortNum[e.sortNum] : null);
+      if (matched) {
+        matched.photoFolders.push(e.folder);
       }
     });
 
@@ -2523,7 +2678,9 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
       });
     }
 
-    const keys = Object.keys(compMap);
+    const keys = Object.keys(compMap).sort(function (a, b) {
+      return (compMap[a].sortNum || 999) - (compMap[b].sortNum || 999);
+    });
     const results = [];
     let anyTruncated = false;
 
@@ -2538,6 +2695,7 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
         } else {
           results.push({
             key: k,
+            sortNum: info.sortNum,
             name: info.name,
             buyerBytes: 0,
             buyerFiles: 0,
@@ -2553,19 +2711,21 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
         continue;
       }
 
-      const visited = {};
+      const visitedBuyer = {};
+      const visitedPhoto = {};
       let buyerBytes = 0, buyerFiles = 0, photoBytes = 0, photoFiles = 0, subFolders = 0;
       let compTruncated = false;
 
+      // 서류폴더(1.1.AuDoc 구매업체)와 사진폴더(5.1.PHOTO) 각각 독립 스캔
       for (let b = 0; b < info.buyerFolders.length; b++) {
-        const r = scanFolderStorageRecursive_(info.buyerFolders[b], deadlineMs, visited);
+        const r = scanFolderStorageRecursive_(info.buyerFolders[b], deadlineMs, visitedBuyer);
         buyerBytes += r.bytes;
         buyerFiles += r.files;
         subFolders += r.folders;
         if (r.truncated) compTruncated = true;
       }
       for (let p = 0; p < info.photoFolders.length; p++) {
-        const r = scanFolderStorageRecursive_(info.photoFolders[p], deadlineMs, visited);
+        const r = scanFolderStorageRecursive_(info.photoFolders[p], deadlineMs, visitedPhoto);
         photoBytes += r.bytes;
         photoFiles += r.files;
         subFolders += r.folders;
@@ -2575,6 +2735,7 @@ function gasCalculateCompanyStorage(forceRefresh, targetCompanyName) {
       if (compTruncated) anyTruncated = true;
       results.push({
         key: k,
+        sortNum: info.sortNum,
         name: info.name,
         buyerBytes: buyerBytes,
         buyerFiles: buyerFiles,

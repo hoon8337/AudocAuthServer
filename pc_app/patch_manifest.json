@@ -1,7 +1,7 @@
 {
-  "version": "4.8.0",
+  "version": "4.8.1",
   "appName": "AuDoc_Auth_Server",
   "deployFolder": "G:\\내 드라이브\\10.Program\\13.AuDoc_Auth_Server",
-  "releaseNotes": "v4.8.0: 오독캠·오독포털 동일 6자리 이메일 OTP 보안 로그인 게이트 및 30일 자동 로그인 적용, 최고권한 관리자(getstock2005/getstock2006) 고정 및 일반 이메일 관리자 추가·권한회수 관리 기능 추가",
+  "releaseNotes": "v4.8.1: 1.1.AuDoc 구매업체 폴더 ID 기준 숫자+한글 주기업·하위기업 전용 추출(영문/일반파일 제외), 5.1.PHOTO(기업체) 폴더 ID 기준 사진 스토리지 통합 매칭(4.한국관리(사진) 자동 합산), Drive REST API v3 병렬 배치 고속 스캔 및 주기업별 순차 스캔으로 부분 누락 해소",
   "updatedAt": "2027-01-02 15:00:00"
 }
