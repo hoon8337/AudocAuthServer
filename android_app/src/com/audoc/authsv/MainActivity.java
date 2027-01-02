@@ -1,14 +1,21 @@
 package com.audoc.authsv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JsResult;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -17,17 +24,48 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://hoon8337.github.io/AudocAuthServer/";
+    private static final String APP_VER = "4.8.2";
+    private static final String START_URL = "https://hoon8337.github.io/AudocAuthServer/?app=apk&v=" + APP_VER;
     private static final int FILE_CHOOSER_REQ = 1001;
+    private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
 
     private void initWebView() {
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(Color.parseColor("#0F172A"));
+        rootContainer.setFitsSystemWindows(true);
+
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0F172A"));
-        setContentView(webView);
+        webView.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.setClickable(true);
+        webView.setLongClickable(true);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        rootContainer.addView(webView);
+        setContentView(rootContainer);
+
+        // Android 15/16 Edge-to-Edge 안전영역 패딩 적용 (상단 상태바/하단 네비바가 버튼 터치를 가리지 않도록 방지)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+            rootContainer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    int top = insets.getSystemWindowInsetTop();
+                    int bottom = insets.getSystemWindowInsetBottom();
+                    int left = insets.getSystemWindowInsetLeft();
+                    int right = insets.getSystemWindowInsetRight();
+                    v.setPadding(left, top, right, bottom);
+                    return insets.consumeSystemWindowInsets();
+                }
+            });
+        }
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -37,6 +75,8 @@ public class MainActivity extends Activity {
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportMultipleWindows(false);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
@@ -44,11 +84,23 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
+
+        // 버전 업그레이드 시 구버전 WebView 캐시 자동 정리 (클릭 무반응/구버전 스크립트 충돌 방지)
+        try {
+            SharedPreferences prefs = getSharedPreferences("audoc_auth_prefs", MODE_PRIVATE);
+            String lastVer = prefs.getString("last_ver", "");
+            if (!APP_VER.equals(lastVer)) {
+                webView.clearCache(true);
+                prefs.edit().putString("last_ver", APP_VER).apply();
+            }
+        } catch (Exception ignored) {}
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -68,6 +120,14 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                try {
+                    view.requestFocus();
+                } catch (Exception ignored) {}
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
                     String html = "<!doctype html><html><body style='margin:0;background:#0F172A;color:#F8FAFC;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;'>"
@@ -80,7 +140,6 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // 렌더러 프로세스 비정상 종료 시 앱 크래시(다운) 방지 및 자동 복구
                 try {
                     if (webView != null) {
                         webView.destroy();
@@ -105,6 +164,45 @@ public class MainActivity extends Activity {
                     return false;
                 }
             }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
+                try {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("오독인증서버")
+                        .setMessage(message)
+                        .setPositiveButton("확인", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) { result.confirm(); }
+                        })
+                        .setCancelable(false)
+                        .show();
+                    return true;
+                } catch (Exception e) {
+                    result.confirm();
+                    return true;
+                }
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
+                try {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("오독인증서버")
+                        .setMessage(message)
+                        .setPositiveButton("확인", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) { result.confirm(); }
+                        })
+                        .setNegativeButton("취소", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) { result.cancel(); }
+                        })
+                        .setCancelable(false)
+                        .show();
+                    return true;
+                } catch (Exception e) {
+                    result.cancel();
+                    return true;
+                }
+            }
         });
 
         webView.setDownloadListener(new DownloadListener() {
@@ -116,6 +214,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.requestFocus();
         webView.loadUrl(START_URL);
     }
 
@@ -123,8 +222,28 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().setStatusBarColor(Color.parseColor("#0F172A"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            getWindow().setStatusBarColor(Color.parseColor("#0F172A"));
+            getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
+        }
         initWebView();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.requestFocus();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        super.onPause();
     }
 
     @Override

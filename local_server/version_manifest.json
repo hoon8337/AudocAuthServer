@@ -1,9 +1,9 @@
 {
-  "latest_version": "4.8.1",
+  "latest_version": "4.8.2",
   "build_date": "2027-01-02",
   "min_apk_version": "1.0",
-  "release_notes": "v4.8.1: 1.1.AuDoc 구매업체 폴더 ID 기준 숫자+한글 주기업·하위기업 전용 추출(영문/일반파일 제외), 5.1.PHOTO(기업체) 폴더 ID 기준 사진 스토리지 통합 매칭(4.한국관리(사진) 자동 합산), Drive REST API v3 병렬 배치 고속 스캔 및 주기업별 순차 스캔으로 부분 누락 해소",
+  "release_notes": "v4.8.2: 안드로이드 APK(갤럭시 S26 Ultra 등 Android 15/16) 터치·클릭 무반응 및 사용자 등록 버튼 안 눌림 현상 완전 해결(Edge-to-Edge 안전영역 패딩, WebView 포커스·캐시 자동정리, APK ServiceWorker 충돌 차단, 모바일 헤더 레이아웃 및 Chart/CDN 안전 가드)",
   "updated_at": "2027-01-02",
-  "version": "4.8.1",
+  "version": "4.8.2",
   "notes": "v4.7.0: 대시보드 주기업 전체 스토리지 사용량(서류+사진) 집계 추가, 로그인/부팅 안정성 강화(타임아웃·재시도·ScriptLock·WAL), 4대 연동앱 호환 검증 완료"
 }

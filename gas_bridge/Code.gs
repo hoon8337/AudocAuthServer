@@ -10,7 +10,7 @@
  * 5. PC용 / 모바일(APK) 앱 다운로드 링크 중앙 관리
  */
 
-const APP_VERSION = "4.8.1";
+const APP_VERSION = "4.8.2";
 const PATCH_MANIFEST_FILENAME = "patch_manifest.json";
 const APP_BUILD_DATE = "2027-01-02";
 const COMPANIES_CACHE_TTL_SEC = 180;
