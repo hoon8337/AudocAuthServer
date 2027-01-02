@@ -1,10 +1,13 @@
 {
-  "version": "4.9.0",
-  "latest_version": "4.8.2",
+  "version": "5.0.1",
+  "latest_version": "5.0.1",
+  "ota_enabled": true,
   "build_date": "2027-01-02",
   "updated_at": "2027-01-02",
-  "release_notes": "v4.8.2: 안드로이드 APK(갤럭시 S26 Ultra 등 Android 15/16) 터치·클릭 무반응 및 사용자 등록 버튼 안 눌림 현상 완전 해결(Edge-to-Edge 안전영역 패딩, WebView 포커스·캐시 자동정리, APK ServiceWorker 충돌 차단, 모바일 헤더 레이아웃 및 Chart/CDN 안전 가드)",
-  "releaseNotes": "v4.9.0: PC .exe WebView2 DLL 누락 크래시 완전 해결(--collect-all webview + 브라우저 자동 폴백), Android APK 모바일 화면 가려짐·클릭 불가 완전 해결(인라인 안전 CSS + 4탭 간편 네비게이션 + 간편 사용자등록), 주기업 중복 통합(1.1.AuDoc 구매업체 숫자 접두사 전용), 5.1.PHOTO 사진 스토리지 독립 시간예산 100% 측정",
-  "pcExeFileName": "AuDoc_Auth_Server_v4.9.0.exe",
-  "apkFileName": "AuDoc_Auth_Server_v4.9.0.apk"
+  "release_notes": "v5.0.1 긴급 핫픽스: PC 화면 왼쪽 사이드바 사라짐 수정(.hidden !important 제거 → 모달/탭 전용 스코프 적용)",
+  "releaseNotes": "v5.0.1 긴급 핫픽스: PC 화면 왼쪽 사이드바 사라짐 수정(.hidden !important 제거 → 모달/탭 전용 스코프 적용)",
+  "pcExeFileName": "AuDoc_Auth_Server_v5.0.1.exe",
+  "apkFileName": "AuDoc_Auth_Server_v5.0.1.apk",
+  "exe_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.1/AuDoc_Auth_Server_v5.0.1.exe",
+  "apk_download_url": "https://github.com/hoon8337/AudocAuthServer/releases/download/v5.0.1/AuDoc_Auth_Server_v5.0.1.apk"
 }
